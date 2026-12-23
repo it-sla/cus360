@@ -57,9 +57,7 @@ export const apiClient = axios.create({
   ├─ matching           MatchingReview       RequireAdmin
   ├─ quality            DataQuality          RequireAdmin
   ├─ users              admin/Users          RequireAdmin  ← stub
-  ├─ roles              admin/Roles          RequireAdmin  ← stub
-  ├─ audit-logs         admin/AuditLogs      RequireAdmin  ← stub
-  └─ settings           admin/Settings       RequireAdmin  ← stub
+  └─ audit-logs         admin/AuditLogs      RequireAdmin  ← stub
 *                       → redirect to /
 ```
 
@@ -92,9 +90,7 @@ export const apiClient = axios.create({
 | `Profitability` | **stub** | |
 | `Rankings` | **stub** | |
 | `admin/Users` | **stub** | No backend exists |
-| `admin/Roles` | **stub** | No backend exists |
 | `admin/AuditLogs` | **stub** | No backend exists |
-| `admin/Settings` | **stub** | No backend exists |
 
 Stub pages render ~385-396 characters of shell chrome, no `<h1>`, and make no API calls.
 

@@ -9,6 +9,7 @@ import { KpiCard } from '@/components/KpiCard';
 import { ExportButton } from '@/components/ExportButton';
 import { exportXlsx } from '@/lib/exportXlsx';
 import { DateRangeControl, CompareModeSelect } from '@/components/AnalyticsFilterBar';
+import { activatable } from '@/lib/activatable';
 
 const fmt$ = (v: number) => `$${v >= 1_000_000 ? (v / 1_000_000).toFixed(2) + 'M' : v >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.round(v || 0).toLocaleString()}`;
 const fmtNum = (v: number) => (v || 0).toLocaleString();
@@ -99,10 +100,10 @@ export default function TerritoryPerformance() {
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-        <KpiCard title="Total Revenue" value={fmt$(totals.revenue)} icon={DollarSign} className="border-t-2 border-t-emerald-500" />
-        <KpiCard title="Total Shipments" value={fmtNum(totals.shipments)} icon={Package} className="border-t-2 border-t-blue-500" />
-        <KpiCard title="Total Weight" value={`${fmtNum(Math.round(totals.weight))} kg`} icon={Weight} className="border-t-2 border-t-cyan-500" />
-        <KpiCard title="Total Customers" value={fmtNum(totals.companies)} icon={Users} className="border-t-2 border-t-purple-500" />
+        <KpiCard title="Total Revenue" value={fmt$(totals.revenue)} icon={DollarSign} />
+        <KpiCard title="Total Shipments" value={fmtNum(totals.shipments)} icon={Package} />
+        <KpiCard title="Total Weight" value={`${fmtNum(Math.round(totals.weight))} kg`} icon={Weight} />
+        <KpiCard title="Total Customers" value={fmtNum(totals.companies)} icon={Users} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -146,7 +147,7 @@ export default function TerritoryPerformance() {
         </div>
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-t border-b border-[#E2E8F0] dark:border-zinc-800 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <tr className="border-t border-b border-[#E2E8F0] dark:border-zinc-800 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500">
               <th className="px-5 py-2.5">Territory</th>
               <th className="px-5 py-2.5 text-right">Revenue</th>
               <th className="px-5 py-2.5 text-right">Growth</th>
@@ -160,7 +161,7 @@ export default function TerritoryPerformance() {
             {items.map(item => (
               <tr
                 key={item.territory}
-                onClick={() => setSelectedTerritory(item.territory === selectedTerritory ? null : item.territory)}
+                {...activatable(() => setSelectedTerritory(item.territory === selectedTerritory ? null : item.territory))}
                 className={`border-b border-[#E2E8F0] dark:border-zinc-800 cursor-pointer hover:bg-slate-50 dark:hover:bg-zinc-800/50 ${selectedTerritory === item.territory ? 'bg-slate-50 dark:bg-zinc-800/50' : ''}`}
               >
                 <td className="px-5 py-3 font-semibold text-slate-900 dark:text-white flex items-center gap-2">
@@ -188,7 +189,7 @@ export default function TerritoryPerformance() {
             </div>
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-t border-b border-[#E2E8F0] dark:border-zinc-800 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                <tr className="border-t border-b border-[#E2E8F0] dark:border-zinc-800 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500">
                   <th className="px-5 py-2.5">AE</th>
                   <th className="px-5 py-2.5 text-right">Revenue</th>
                   <th className="px-5 py-2.5 text-right">Shipments</th>
@@ -214,7 +215,7 @@ export default function TerritoryPerformance() {
             </div>
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-t border-b border-[#E2E8F0] dark:border-zinc-800 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                <tr className="border-t border-b border-[#E2E8F0] dark:border-zinc-800 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500">
                   <th className="px-5 py-2.5">Customer</th>
                   <th className="px-5 py-2.5 text-right">Revenue</th>
                   <th className="px-5 py-2.5 text-right">Shipments</th>

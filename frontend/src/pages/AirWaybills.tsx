@@ -10,6 +10,8 @@ import { api } from '../api';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { DateRangeControl, resolveTimeframeDates } from '@/components/AnalyticsFilterBar';
 import { ExportButton } from '@/components/ExportButton';
+import { activatable } from '@/lib/activatable';
+import { awaitingBill } from '@/lib/utils';
 
 function useDebounce<T>(value: T, delay: number): T {
   const [debouncedValue, setDebouncedValue] = useState<T>(value);
@@ -140,11 +142,11 @@ export default function AirWaybills() {
                 type="text"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                placeholder="Search AWB Number, Customer, Destination, Airline..."
+                aria-label="Search air waybills" placeholder="Search AWB Number, Customer, Destination, Airline..."
                 className="w-full h-9 pl-9 pr-3 bg-zinc-800 border border-zinc-700 rounded-lg text-xs font-semibold text-zinc-300 outline-none focus:border-primary transition-all placeholder:text-zinc-500 placeholder:font-medium"
               />
               {searchQuery && (
-                <button onClick={() => setSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300">
+                <button aria-label="Clear search" onClick={() => setSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300">
                   <X size={14} />
                 </button>
               )}
@@ -168,7 +170,7 @@ export default function AirWaybills() {
                   type="text"
                   value={filters.destination}
                   onChange={e => setFilters(f => ({ ...f, destination: e.target.value }))}
-                  placeholder="Destination country"
+                  aria-label="Filter by destination country" placeholder="Destination country"
                   className="h-9 pl-8 pr-3 w-40 bg-zinc-800 border border-zinc-700 rounded-lg text-xs font-semibold text-zinc-300 outline-none hover:bg-zinc-700 placeholder:font-normal placeholder:text-zinc-500"
                 />
               </div>
@@ -176,7 +178,7 @@ export default function AirWaybills() {
               <div className="relative">
                 <Weight size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none" />
                 <select
-                  value={filters.weightRange}
+                  aria-label="Filter by weight" value={filters.weightRange}
                   onChange={e => setFilters(f => ({ ...f, weightRange: e.target.value }))}
                   className="h-9 pl-8 pr-7 py-0 bg-zinc-800 border border-zinc-700 rounded-lg text-xs font-semibold text-zinc-300 outline-none hover:bg-zinc-700 cursor-pointer appearance-none"
                 >
@@ -186,7 +188,7 @@ export default function AirWaybills() {
                   <option value="50_100">50 – 100 kg</option>
                   <option value="over_100">&gt; 100 kg</option>
                 </select>
-                <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-zinc-500 text-[10px]">▼</div>
+                <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-zinc-500 text-[11px]">▼</div>
               </div>
 
               {(filters.destination || filters.weightRange || filters.dateRange !== 'all_time' || searchQuery) && (
@@ -206,7 +208,7 @@ export default function AirWaybills() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-zinc-800/50 border-b border-zinc-800">
-                <tr className="text-[10px] uppercase font-bold tracking-wider text-zinc-500">
+                <tr className="text-[11px] uppercase font-bold tracking-wider text-zinc-500">
                   <th className="px-2.5 py-2.5 text-left">AWB #</th>
                   <th className="px-2.5 py-2.5 text-left">Customer / Shipper</th>
                   <th className="px-2.5 py-2.5 text-left">Route</th>
@@ -250,7 +252,7 @@ export default function AirWaybills() {
                     return (
                       <tr
                         key={s.id}
-                        onClick={() => setSelectedShipmentId(s.id)}
+                        {...activatable(() => setSelectedShipmentId(s.id))}
                         className={`transition-colors cursor-pointer group hover:bg-zinc-800/50 ${
                           isDrawerActive ? 'bg-zinc-800' : ''
                         }`}
@@ -288,7 +290,7 @@ export default function AirWaybills() {
                         </td>
 
                         <td className={`px-2.5 py-2.5 text-right font-black whitespace-nowrap ${revenue === 0 ? 'text-zinc-600' : 'text-zinc-50'}`}>
-                          {fmt$(revenue)}
+                          {awaitingBill(s.pay_term, revenue) ? <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">Awaiting</span> : fmt$(revenue)}
                         </td>
 
                         <td className="px-2.5 py-2.5 text-zinc-500 font-medium whitespace-nowrap">
@@ -297,7 +299,7 @@ export default function AirWaybills() {
 
                         <td className="px-2.5 py-2.5 text-right relative" onClick={(e) => e.stopPropagation()}>
                           <button
-                            onClick={() => setShowRowMenuId(showRowMenuId === s.id ? null : s.id)}
+                            aria-label={`Actions for ${s.shipment_number}`} onClick={() => setShowRowMenuId(showRowMenuId === s.id ? null : s.id)}
                             className="p-1 text-zinc-500 hover:text-zinc-200 rounded-md hover:bg-zinc-800 transition-colors"
                           >
                             <MoreVertical size={16} />
@@ -396,13 +398,13 @@ export function ShipmentDetailDrawer({
         <div className="px-6 py-4 border-b border-zinc-800 flex items-center justify-between bg-zinc-800/50 shrink-0">
           <div className="flex items-center gap-3">
             <button
-              onClick={onClose}
+              aria-label="Close" onClick={onClose}
               className="p-1 text-zinc-500 hover:text-zinc-200 rounded-md hover:bg-zinc-700 transition-colors"
             >
               <X size={18} />
             </button>
             <div>
-              <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">Air Waybill Record</span>
+              <span className="text-[11px] font-bold text-zinc-500 uppercase tracking-widest">Air Waybill Record</span>
               <h2 className="text-base font-bold text-zinc-50">
                 {isSLoading ? 'Loading...' : shipment?.shipment_number}
               </h2>
@@ -446,7 +448,7 @@ export function ShipmentDetailDrawer({
                     {
                       label: 'Bill Amount',
                       // No currency symbol: CRM bill amounts have no assumed currency (data-rules rule 6).
-                      value: (shipment.bill_amount ?? shipment.declared_value) != null
+                      value: awaitingBill(shipment.pay_term, shipment.bill_amount ?? shipment.declared_value) ? `Awaiting (${shipment.pay_term})` : (shipment.bill_amount ?? shipment.declared_value) != null
                         ? `${Number(shipment.bill_amount ?? shipment.declared_value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${shipment.pay_term ? ` (${shipment.pay_term})` : ''}`
                         : '—',
                     },
@@ -455,7 +457,7 @@ export function ShipmentDetailDrawer({
                     { label: 'Pay Term', value: shipment.pay_term || '—' },
                   ].map(({ label, value }) => (
                     <div key={label} className="p-2.5 bg-zinc-800 rounded-lg">
-                      <span className="text-[10px] font-bold text-zinc-500 uppercase">{label}</span>
+                      <span className="text-[11px] font-bold text-zinc-500 uppercase">{label}</span>
                       <p className="font-bold text-zinc-50 mt-0.5">{value}</p>
                     </div>
                   ))}

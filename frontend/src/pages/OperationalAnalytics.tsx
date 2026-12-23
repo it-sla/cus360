@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { KpiCard } from '@/components/KpiCard';
 import { DateRangeControl, CompareModeSelect } from '@/components/AnalyticsFilterBar';
+import { activatable } from '@/lib/activatable';
 
 const fmt$ = (v: number) => `$${(v || 0).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}`;
 const fmtNum = (v: number) => (v || 0).toLocaleString();
@@ -139,12 +140,12 @@ export default function OperationalAnalytics() {
 
       {/* MAIN KPI CARDS */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
-        <KpiCard title="Total Shipments" value={fmtNum(kpis.total_shipments.value)} icon={Package} className="border-t-2 border-t-blue-500" />
-        <KpiCard title="Total MAWBs" value={fmtNum(kpis.total_mawbs.value)} icon={FileText} className="border-t-2 border-t-indigo-500" />
-        <KpiCard title="Total Pieces" value={fmtNum(kpis.total_pieces.value)} icon={Layers} className="border-t-2 border-t-fuchsia-500" />
-        <KpiCard title="Total Weight" value={`${fmtNum(kpis.total_weight.value)} kg`} icon={Weight} className="border-t-2 border-t-amber-500" />
-        <KpiCard title="Avg Shipment Weight" value={`${fmtNum(Math.round(kpis.avg_shipment_weight.value))} kg`} icon={TrendingUp} className="border-t-2 border-t-rose-500" />
-        <KpiCard title="Avg Shipment Value" value={fmt$(kpis.avg_shipment_value.value)} icon={DollarSign} className="border-t-2 border-t-emerald-500" />
+        <KpiCard title="Total Shipments" value={fmtNum(kpis.total_shipments.value)} icon={Package} />
+        <KpiCard title="Total MAWBs" value={fmtNum(kpis.total_mawbs.value)} icon={FileText} />
+        <KpiCard title="Total Pieces" value={fmtNum(kpis.total_pieces.value)} icon={Layers} />
+        <KpiCard title="Total Weight" value={`${fmtNum(kpis.total_weight.value)} kg`} icon={Weight} />
+        <KpiCard title="Avg Shipment Weight" value={`${fmtNum(Math.round(kpis.avg_shipment_weight.value))} kg`} icon={TrendingUp} />
+        <KpiCard title="Avg Shipment Value" value={fmt$(kpis.avg_shipment_value.value)} icon={DollarSign} />
       </div>
 
       {/* TRENDS */}
@@ -178,7 +179,7 @@ export default function OperationalAnalytics() {
             </thead>
             <tbody>
               {data.top_mawbs.slice(0, 10).map((row:any, idx:number) => (
-                <tr key={idx} className="border-b border-slate-50 dark:border-zinc-800/50 cursor-pointer transition-colors" onClick={() => navigate(`/app/mawb?search=${row.mawb}`)}>
+                <tr key={idx} className="border-b border-slate-50 dark:border-zinc-800/50 cursor-pointer transition-colors" {...activatable(() => navigate(`/app/mawb?search=${row.mawb}`))}>
                   <td className="py-2.5 px-2 font-bold text-slate-800 dark:text-slate-200">{row.mawb}</td>
                   <td className="py-2.5 px-2 text-right font-medium text-slate-800 dark:text-slate-300">{fmtNum(row.shipments)}</td>
                   <td className="py-2.5 px-2 text-right font-medium text-slate-800 dark:text-slate-300">{fmtNum(row.weight)} kg</td>
@@ -206,7 +207,7 @@ export default function OperationalAnalytics() {
               </thead>
               <tbody>
                 {data.top_shipments.slice(0, 10).map((row:any, idx:number) => (
-                  <tr key={idx} className="border-b border-slate-50 dark:border-zinc-800/50 cursor-pointer transition-colors" onClick={() => navigate(`/app/search?intent=360&q=${row.awb}`)}>
+                  <tr key={idx} className="border-b border-slate-50 dark:border-zinc-800/50 cursor-pointer transition-colors" {...activatable(() => navigate(`/app/search?intent=360&q=${row.awb}`))}>
                     <td className="py-2.5 px-2 text-slate-600 dark:text-slate-400">{fmtDate(row.shipment_date)}</td>
                     <td className="py-2.5 px-2 font-bold text-slate-800 dark:text-slate-200">{row.awb}</td>
                     <td className="py-2.5 px-2 text-right font-medium text-slate-800 dark:text-slate-300">{fmtNum(row.weight)} kg</td>
@@ -237,7 +238,7 @@ export default function OperationalAnalytics() {
             </thead>
             <tbody>
               {data.top_customers.slice(0, 10).map((row:any, idx:number) => (
-                <tr key={idx} className="border-b border-slate-50 dark:border-zinc-800/50 cursor-pointer transition-colors" onClick={() => navigate(`/app/search?intent=360&company_id=${row.company_id}`)}>
+                <tr key={idx} className="border-b border-slate-50 dark:border-zinc-800/50 cursor-pointer transition-colors" {...activatable(() => navigate(`/app/search?intent=360&company_id=${row.company_id}`))}>
                   <td className="py-2.5 px-2 font-bold text-slate-800 dark:text-slate-200 truncate" title={row.customer}>{row.customer}</td>
                   <td className="py-2.5 px-2 text-right font-medium text-slate-800 dark:text-slate-300 whitespace-nowrap">{fmtNum(row.shipments)}</td>
                   <td className="py-2.5 px-2 text-right font-medium text-slate-800 dark:text-slate-300 whitespace-nowrap">{fmtNum(row.weight)} kg</td>

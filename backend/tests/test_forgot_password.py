@@ -18,7 +18,7 @@ def _forgot_password(email: str) -> dict:
 
 def test_response_is_always_generic(monkeypatch):
     sent = []
-    monkeypatch.setattr(main, 'send_password_reset_email', lambda to, link: sent.append((to, link)))
+    monkeypatch.setattr(main, 'send_password_reset_email', lambda to, link, **kw: sent.append((to, link)))
 
     email, _ = _make_user('user')
     assert _forgot_password(email) == {'status': 'ok'}
@@ -28,7 +28,7 @@ def test_response_is_always_generic(monkeypatch):
 
 def test_link_actually_resets_the_password(monkeypatch):
     sent = []
-    monkeypatch.setattr(main, 'send_password_reset_email', lambda to, link: sent.append((to, link)))
+    monkeypatch.setattr(main, 'send_password_reset_email', lambda to, link, **kw: sent.append((to, link)))
 
     email, user_id = _make_user('user')
     _forgot_password(email)
@@ -43,7 +43,7 @@ def test_link_actually_resets_the_password(monkeypatch):
 
 def test_pending_and_inactive_accounts_get_no_link(monkeypatch):
     sent = []
-    monkeypatch.setattr(main, 'send_password_reset_email', lambda to, link: sent.append((to, link)))
+    monkeypatch.setattr(main, 'send_password_reset_email', lambda to, link, **kw: sent.append((to, link)))
 
     db = SessionLocal()
     pending_email, _ = _make_user('user')

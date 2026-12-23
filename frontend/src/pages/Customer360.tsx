@@ -13,6 +13,7 @@ import { ExportButton } from '@/components/ExportButton';
 import { exportXlsx } from '@/lib/exportXlsx';
 import { FilterSelect, DateRangeControl } from '@/components/AnalyticsFilterBar';
 import { useAuth } from '@/auth';
+import { awaitingBill } from '@/lib/utils';
 
 const INACTIVITY_COLORS: Record<string, { text: string; dot: string }> = {
   active:   { text: 'text-emerald-600', dot: 'bg-emerald-500' },
@@ -39,7 +40,7 @@ const fmtDelta = (pct: number | null | undefined) => {
   if (pct === null || pct === undefined || !isFinite(pct)) return null;
   const up = pct >= 0;
   return (
-    <span className={`text-[10px] font-bold ${up ? 'text-emerald-600' : 'text-rose-600'}`}>
+    <span className={`text-[11px] font-bold ${up ? 'text-emerald-600' : 'text-rose-600'}`}>
       {up ? '▲' : '▼'} {Math.abs(pct).toFixed(1)}%
     </span>
   );
@@ -178,14 +179,14 @@ function OverviewTab({ company }: { company: CompanyDetail }) {
           <React.Fragment key={item.label}>
             {i > 0 && <div className="w-px h-8 bg-slate-200 dark:bg-slate-800 hidden sm:block" />}
             <div>
-              <div className="text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider mb-0.5">{item.label}</div>
+              <div className="text-[11px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider mb-0.5">{item.label}</div>
               <div className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">{item.value}</div>
             </div>
           </React.Fragment>
         ))}
         <div className="w-px h-8 bg-slate-200 dark:bg-slate-800 hidden sm:block" />
         <div>
-          <div className="text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider mb-0.5">Health</div>
+          <div className="text-[11px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider mb-0.5">Health</div>
           <div className={`text-xl font-bold tracking-tight ${healthColor}`}>{healthScore}</div>
         </div>
       </div>
@@ -222,7 +223,7 @@ function OverviewTab({ company }: { company: CompanyDetail }) {
             { label: 'Unmatched',  value: s.unmatched_shipment_count || 0, color: 'text-rose-600 bg-rose-50 border-rose-200 dark:bg-rose-900/20 dark:border-rose-800 dark:text-rose-400'          },
           ].map((item) => (
             <div key={item.label} className={`text-center py-4 rounded-xl border ${item.color}`}>
-              <div className="text-[10px] font-bold uppercase tracking-wider opacity-70 mb-1">{item.label}</div>
+              <div className="text-[11px] font-bold uppercase tracking-wider opacity-70 mb-1">{item.label}</div>
               <div className="text-2xl font-extrabold">{item.value}</div>
             </div>
           ))}
@@ -286,7 +287,7 @@ function AnalyticsTab({ companyId }: { companyId: string }) {
               { label: 'Avg Shipment Value', value: fmt$(analytics.kpi_cards.avg_shipment_value.value), pct: analytics.kpi_cards.avg_shipment_value.pop_pct },
             ].map(kpi => (
               <div key={kpi.label} className="bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
-                <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{kpi.label}</div>
+                <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">{kpi.label}</div>
                 <div className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">{kpi.value}</div>
                 {filters.timeframe !== 'all_time' && fmtDelta(kpi.pct) && <div className="mt-0.5">{fmtDelta(kpi.pct)}</div>}
               </div>
@@ -416,7 +417,7 @@ function ShipmentsTab({ companyId }: { companyId: string }) {
       <div className="bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
         <table className="w-full text-left text-xs">
           <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
-            <tr className="text-[10px] uppercase font-bold tracking-wider text-slate-500 dark:text-slate-400">
+            <tr className="text-[11px] uppercase font-bold tracking-wider text-slate-500 dark:text-slate-400">
               <th className="px-4 py-3">AWB #</th>
               <th className="px-4 py-3">Date</th>
               <th className="px-4 py-3">Origin</th>
@@ -438,8 +439,8 @@ function ShipmentsTab({ companyId }: { companyId: string }) {
                 <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{row.import_country || '—'}</td>
                 <td className="px-4 py-3 text-right text-slate-700 dark:text-slate-200 tabular-nums">{shipmentWeightOf(row) != null ? `${shipmentWeightOf(row)} ${row.weight_unit || 'kg'}` : '—'}</td>
                 <td className="px-4 py-3 text-right text-slate-700 dark:text-slate-200 tabular-nums whitespace-nowrap">
-                  {shipmentBillOf(row) != null ? Number(shipmentBillOf(row)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'}
-                  {row.pay_term && <span className="ml-1.5 text-[10px] font-bold text-slate-400">{row.pay_term}</span>}
+                  {awaitingBill(row.pay_term, shipmentBillOf(row)) ? <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">Awaiting</span> : shipmentBillOf(row) != null ? Number(shipmentBillOf(row)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'}
+                  {row.pay_term && <span className="ml-1.5 text-[11px] font-bold text-slate-400">{row.pay_term}</span>}
                 </td>
                 <td className="px-4 py-3 text-right text-slate-700 dark:text-slate-200 tabular-nums">{row.pieces || '—'}</td>
                 <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{row.bill_type || '—'}</td>
@@ -490,7 +491,7 @@ function CallLogsTab({ companyId }: { companyId: string }) {
       <div className="bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
         <table className="w-full text-left text-xs">
           <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
-            <tr className="text-[10px] uppercase font-bold tracking-wider text-slate-500 dark:text-slate-400">
+            <tr className="text-[11px] uppercase font-bold tracking-wider text-slate-500 dark:text-slate-400">
               <th className="px-4 py-3">Date</th>
               <th className="px-4 py-3">Stage</th>
               <th className="px-4 py-3">Contact</th>
@@ -510,17 +511,17 @@ function CallLogsTab({ companyId }: { companyId: string }) {
                 <tr key={row.id} className="transition-colors">
                   <td className="px-4 py-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">{fmtDate(row.call_date)}</td>
                   <td className="px-4 py-3">
-                    {row.stage ? <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${stageClass}`}>{row.stage}</span> : <span className="text-slate-400">—</span>}
+                    {row.stage ? <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${stageClass}`}>{row.stage}</span> : <span className="text-slate-400">—</span>}
                   </td>
                   <td className="px-4 py-3 text-slate-700 dark:text-slate-200">
                     <div>{row.contact_person || '—'}</div>
-                    {row.phone && <div className="text-[10px] text-slate-400 dark:text-slate-500">{row.phone}</div>}
+                    {row.phone && <div className="text-[11px] text-slate-400 dark:text-slate-400">{row.phone}</div>}
                   </td>
                   <td className="px-4 py-3 text-slate-600 dark:text-slate-300 whitespace-nowrap">{row.call_type || '—'}</td>
                   <td className="px-4 py-3 font-mono text-slate-600 dark:text-slate-300">{row.ae_code || '—'}</td>
                   <td className="px-4 py-3 text-slate-600 dark:text-slate-300 max-w-xs">
                     <div>{row.remarks || '—'}</div>
-                    {row.supervisor_comment && <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">Supervisor: {row.supervisor_comment}</div>}
+                    {row.supervisor_comment && <div className="text-[11px] text-slate-400 dark:text-slate-400 mt-0.5">Supervisor: {row.supervisor_comment}</div>}
                   </td>
                   <td className="px-4 py-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">{fmtDate(row.follow_up_date)}</td>
                 </tr>
@@ -603,12 +604,12 @@ function DocumentsTab({ companyId, company }: { companyId: string; company: Comp
         <div className="flex flex-col md:flex-row gap-6">
           <div className="flex-1 space-y-4">
             <div>
-              <label className="text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-widest mb-1.5 block">Document Title</label>
+              <label className="text-[11px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-widest mb-1.5 block">Document Title</label>
               <input type="text" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} className="w-full h-9 px-3 bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-lg text-xs text-slate-800 dark:text-slate-200 outline-none focus:border-teal-400" placeholder="e.g. Service Agreement 2026" />
             </div>
             <div className="flex gap-4">
               <div className="flex-1">
-                <label className="text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-widest mb-1.5 block">Category</label>
+                <label className="text-[11px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-widest mb-1.5 block">Category</label>
                 <select value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))} className="w-full h-9 px-3 bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-lg text-xs text-slate-800 dark:text-slate-200 outline-none focus:border-teal-400 cursor-pointer">
                   <option value="company_registration">Company Registration</option>
                   <option value="pan_vat">PAN / VAT</option>
@@ -635,7 +636,7 @@ function DocumentsTab({ companyId, company }: { companyId: string; company: Comp
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200 truncate"><FileIcon size={16} className="text-teal-600 shrink-0"/><span className="truncate" title={selectedFile.name}>{selectedFile.name}</span></div>
                 </div>
-                <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-3">{Math.round(selectedFile.size / 1024)} KB</div>
+                <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-3">{Math.round(selectedFile.size / 1024)} KB</div>
                 <div className="flex gap-2">
                   <button onClick={handleUpload} disabled={uploading || !form.title} className="flex-1 h-7 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white rounded text-[11px] font-bold transition-colors flex items-center justify-center gap-1.5">
                     {uploading ? <Loader2 size={12} className="animate-spin"/> : <Upload size={12}/>} {uploading ? 'Uploading...' : 'Upload'}
@@ -656,11 +657,11 @@ function DocumentsTab({ companyId, company }: { companyId: string; company: Comp
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
-                  <th className="px-4 py-2 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">Document</th>
-                  <th className="px-4 py-2 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">Category</th>
-                  <th className="px-4 py-2 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">Size</th>
-                  <th className="px-4 py-2 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">Uploaded</th>
-                  <th className="px-4 py-2 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest text-right">Actions</th>
+                  <th className="px-4 py-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">Document</th>
+                  <th className="px-4 py-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">Category</th>
+                  <th className="px-4 py-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">Size</th>
+                  <th className="px-4 py-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">Uploaded</th>
+                  <th className="px-4 py-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="text-xs divide-y divide-slate-100 dark:divide-slate-800/50 bg-white dark:bg-slate-900/50">
@@ -810,7 +811,7 @@ function SettingsTab({ company }: { company: CompanyDetail }) {
             { key: 'customer_type',  label: 'Customer Type',  type: 'text'  },
           ].map((f) => (
             <div key={f.key}>
-              <label className="text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-widest mb-1.5 block">{f.label}</label>
+              <label className="text-[11px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-widest mb-1.5 block">{f.label}</label>
               <input type={f.type} value={(form as any)[f.key]} disabled={!canEdit}
                 onChange={(e) => setForm((s) => ({ ...s, [f.key]: e.target.value }))}
                 className={`${fieldCls} disabled:opacity-60 disabled:cursor-not-allowed`} />
@@ -818,13 +819,13 @@ function SettingsTab({ company }: { company: CompanyDetail }) {
           ))}
 
           <div>
-            <label className="text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-widest mb-1.5 block">Address</label>
+            <label className="text-[11px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-widest mb-1.5 block">Address</label>
             <textarea value={form.address} disabled={!canEdit} onChange={(e) => setForm((s) => ({ ...s, address: e.target.value }))} rows={3}
               className="w-full px-3 py-2 bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-lg text-xs text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-teal-500/20 focus:border-teal-400 transition-all outline-none resize-none disabled:opacity-60 disabled:cursor-not-allowed" />
           </div>
 
           <div>
-            <label className="text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-widest mb-1.5 block">Status{!isSuperAdmin && ' (super admin only)'}</label>
+            <label className="text-[11px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-widest mb-1.5 block">Status{!isSuperAdmin && ' (super admin only)'}</label>
             <select value={form.status} disabled={!isSuperAdmin} onChange={(e) => setForm((s) => ({ ...s, status: e.target.value }))}
               className={`${fieldCls} cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed`}>
               <option value="active">Active</option>
@@ -834,7 +835,7 @@ function SettingsTab({ company }: { company: CompanyDetail }) {
           </div>
 
           <div>
-            <label className="text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-widest mb-1.5 block">Notes</label>
+            <label className="text-[11px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-widest mb-1.5 block">Notes</label>
             <textarea value={form.notes} disabled={!canEdit} onChange={(e) => setForm((s) => ({ ...s, notes: e.target.value }))} rows={4}
               placeholder="Internal notes…"
               className="w-full px-3 py-2 bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-lg text-xs text-slate-800 dark:text-slate-200 placeholder:text-slate-400 dark:text-slate-400 focus:ring-2 focus:ring-teal-500/20 focus:border-teal-400 transition-all outline-none resize-none disabled:opacity-60 disabled:cursor-not-allowed" />
@@ -974,14 +975,14 @@ export default function Customer360() {
               <ArrowLeft size={15} />
             </button>
             <div className="min-w-0 flex-1">
-              <button onClick={goBack} className="text-[11px] font-medium text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 transition-colors">
+              <button onClick={goBack} className="text-[11px] font-medium text-slate-400 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors">
                 Customer Directory
               </button>
               <div className="flex items-center gap-2.5 flex-wrap">
                 <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">{company.company_name}</h1>
                 <StatusBadge status={inact} />
                 {company.is_provisional && (
-                  <span className="text-[9px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">PROVISIONAL</span>
+                  <span className="text-[11px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">PROVISIONAL</span>
                 )}
               </div>
               <p className="text-xs text-slate-400 dark:text-slate-400 mt-0.5">

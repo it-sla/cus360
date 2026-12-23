@@ -134,6 +134,43 @@ def test_only_billable_pay_terms_count_as_revenue_but_all_stay_counted_as_shipme
         db.close()
 
 
+def test_executive_dashboard_splits_export_cards_from_import_summary(client):
+    """The export cards must reconcile with the OPS daily report and the export targets, so
+    import manifests are kept out of them and reported in import_summary instead. Every export
+    row still counts as cargo whatever its pay term -- only revenue follows the PP/FC/FD rule."""
+    import uuid
+    from datetime import date
+    from decimal import Decimal
+    from sqlalchemy import text
+    from app.db import SessionLocal
+    from app.models import Shipment
+    db = SessionLocal()
+    tag = uuid.uuid4().hex[:8].upper()
+    d = date(2097, 1, 15)  # isolated window no real data falls in
+    try:
+        for label, term, direction, pcs in [('EXP', 'PP', 'export', 3), ('NODIR', 'FC', None, 2),
+                                            ('NONREV', 'NON_REV', 'export', 5), ('BLANK', '', 'export', 4),
+                                            ('IMP', 'PP', 'import', 7)]:
+            db.add(Shipment(shipment_number=f'BXP-{tag}-{label}', source='crm', pay_term=term, crm_manifest_direction=direction,
+                            pieces=pcs, shipment_weight=Decimal('10'), bill_amount=Decimal('100'), shipment_date=d))
+        db.commit()
+        res = client.get('/api/v1/analytics/executive-dashboard',
+                         params={'timeframe': 'custom', 'date_from': '2097-01-01', 'date_to': '2097-01-31'})
+        assert res.status_code == 200
+        data = res.json()
+        # export: EXP, NODIR (manual rows count as export), NONREV, BLANK -- all cargo, PP+FC billed
+        assert data['sp_manifest_report']['total_shipment_count'] == 4
+        assert data['operational_analytics']['total_packages'] == 3 + 2 + 5 + 4
+        assert data['sp_manifest_report']['total_weight'] == 40
+        assert data['kpi_cards']['total_billing']['value'] == 200
+        assert data['import_summary'] == {'shipments': 1, 'pieces': 7, 'weight': 10, 'revenue': 100}
+    finally:
+        db.rollback()
+        db.execute(text("DELETE FROM shipments WHERE shipment_number LIKE :p"), {'p': f'BXP-{tag}-%'})
+        db.commit()
+        db.close()
+
+
 def test_unknown_pay_term_defaults_to_non_revenue_not_revenue():
     """Allowlist, not denylist — a pay term nobody has seen before must never
     silently inflate revenue."""

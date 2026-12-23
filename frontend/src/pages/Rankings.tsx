@@ -12,6 +12,7 @@ import { DateRangeControl } from '@/components/AnalyticsFilterBar';
 import { LeaderboardRankings } from '@/components/ui/leaderboard-rankings';
 import type { LeaderboardRankingItem } from '@/components/ui/leaderboard-rankings';
 import { useAuth } from '@/auth';
+import { activatable } from '@/lib/activatable';
 
 const fmt$ = (v: number) => `$${(v || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
 const fmtNum = (v: number) => (v || 0).toLocaleString();
@@ -39,7 +40,7 @@ function GrowthBadge({ pct }: { pct: number | undefined }) {
   if (pct === undefined) return null;
   const positive = pct >= 0;
   return (
-    <span className={`inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded ${positive ? 'text-emerald-600 bg-emerald-50 dark:text-emerald-400 dark:bg-emerald-900/20' : 'text-red-600 bg-red-50 dark:text-red-400 dark:bg-red-900/20'}`}>
+    <span className={`inline-flex items-center gap-0.5 text-[11px] font-bold px-1.5 py-0.5 rounded ${positive ? 'text-emerald-600 bg-emerald-50 dark:text-emerald-400 dark:bg-emerald-900/20' : 'text-red-600 bg-red-50 dark:text-red-400 dark:bg-red-900/20'}`}>
       {positive ? <ArrowUpRight size={11} /> : <ArrowDownRight size={11} />} {Math.abs(pct).toFixed(0)}%
     </span>
   );
@@ -50,19 +51,19 @@ function LeaderboardRow({ rank, title, subtitle, value, valueLabel, barPct, grow
 }) {
   const s = RANK_STYLE[rank] || DEFAULT_RANK_STYLE;
   return (
-    <div onClick={onClick} className={`flex items-center gap-3 px-4 py-3 ${onClick ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40' : ''} transition-colors`}>
+    <div {...(onClick ? activatable(onClick!) : {})} className={`flex items-center gap-3 px-4 py-3 ${onClick ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40' : ''} transition-colors`}>
       <RankBadge rank={rank} />
       <div className="flex-1 min-w-0">
         <div className="flex items-center justify-between gap-2 mb-1">
           <div className="min-w-0">
             <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">{title}</div>
-            {subtitle && <div className="text-[10px] text-slate-400 dark:text-slate-500 truncate font-medium">{subtitle}</div>}
+            {subtitle && <div className="text-[11px] text-slate-400 dark:text-slate-400 truncate font-medium">{subtitle}</div>}
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <GrowthBadge pct={growth} />
             <div className="text-right">
               <div className="text-xs font-black text-slate-900 dark:text-slate-100 tabular-nums">{value}</div>
-              {valueLabel && <div className="text-[9px] text-slate-400 dark:text-slate-500 font-semibold uppercase">{valueLabel}</div>}
+              {valueLabel && <div className="text-[11px] text-slate-400 dark:text-slate-400 font-semibold uppercase">{valueLabel}</div>}
             </div>
           </div>
         </div>

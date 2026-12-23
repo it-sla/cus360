@@ -105,7 +105,7 @@ React 19 + TypeScript 6 + Vite 8 + TanStack Query 5 + Axios + Tailwind CSS 4.
 - **`App.tsx`** — all routes. Shell at `/app` (auth required). Public: `/`, `/login`.
 - **`auth.tsx`** — `AuthProvider`, `useAuth()`. Calls `/auth/me` on mount to restore session.
 - **`api.ts`** — Axios client (`/api/v1`, `withCredentials: true`) plus **all** types and fetch functions. No page bypasses it — keep it that way.
-- **`pages/`** — one file per route. Seven are empty stubs (see `docs/07-frontend.md`).
+- **`pages/`** — one file per route. Five are empty stubs (see `docs/07-frontend.md`).
 
 **Vite proxies `/api` to `localhost:8360`** (`vite.config.ts:42`). Older docs claim proxies aren't used; that is false.
 

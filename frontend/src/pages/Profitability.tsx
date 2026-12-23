@@ -12,6 +12,7 @@ import { DateRangeControl } from '@/components/AnalyticsFilterBar';
 import { ExportButton } from '@/components/ExportButton';
 import { exportXlsx, fetchAllPages, warnIfTruncated } from '@/lib/exportXlsx';
 import { useTheme } from '@/theme';
+import { activatable } from '@/lib/activatable';
 
 function addDays(iso: string, n: number) { const d = new Date(`${iso}T00:00:00`); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); }
 function daysBetween(a: string, b: string) { return Math.round((new Date(b).getTime() - new Date(a).getTime()) / 86400000); }
@@ -165,8 +166,8 @@ export default function Profitability() {
     },
     legend: { data: ['Bill Amount', 'UPS Bill Amount', 'GP/GL'], bottom: 0, icon: 'circle', itemWidth: 8, itemHeight: 8, textStyle: { fontSize: 11, color: chartPalette.legend } },
     grid: { left: '2%', right: '3%', bottom: '15%', top: '8%', containLabel: true },
-    xAxis: { type: 'category', boundaryGap: false, data: trend.map((d) => d.period), axisLabel: { fontSize: 10, color: chartPalette.axisLabel }, axisLine: { lineStyle: { color: chartPalette.axisLine } } },
-    yAxis: { type: 'value', axisLabel: { fontSize: 10, color: chartPalette.axisLabel, formatter: (v: number) => fmt$Compact(v) }, splitLine: { lineStyle: { type: 'dashed', color: chartPalette.splitLine } } },
+    xAxis: { type: 'category', boundaryGap: false, data: trend.map((d) => d.period), axisLabel: { fontSize: 11, color: chartPalette.axisLabel }, axisLine: { lineStyle: { color: chartPalette.axisLine } } },
+    yAxis: { type: 'value', axisLabel: { fontSize: 11, color: chartPalette.axisLabel, formatter: (v: number) => fmt$Compact(v) }, splitLine: { lineStyle: { type: 'dashed', color: chartPalette.splitLine } } },
     series: [
       { name: 'Bill Amount', type: 'line', smooth: true, symbol: 'none', data: trend.map((d) => d.bill_amount), itemStyle: { color: COLOR_BILL }, lineStyle: { width: 2 } },
       { name: 'UPS Bill Amount', type: 'line', smooth: true, symbol: 'none', data: trend.map((d) => d.ups_bill_amount), itemStyle: { color: COLOR_UPS }, lineStyle: { width: 2 } },
@@ -193,7 +194,7 @@ export default function Profitability() {
         data: routes.slice(0, 8).map((r) => r.profit_loss).reverse(),
         itemStyle: { color: (p: any) => (p.value >= 0 ? COLOR_PROFIT : COLOR_LOSS), borderRadius: [0, 4, 4, 0] },
         barMaxWidth: 18,
-        label: { show: true, position: 'right', formatter: (p: any) => fmt$Compact(p.value), fontSize: 10, fontWeight: 700, color: chartPalette.barLabel },
+        label: { show: true, position: 'right', formatter: (p: any) => fmt$Compact(p.value), fontSize: 11, fontWeight: 700, color: chartPalette.barLabel },
       },
     ],
   };
@@ -246,12 +247,12 @@ export default function Profitability() {
             title="Bill Amount"
             value={summaryQuery.isLoading ? '—' : fmt$Compact(summary?.bill_amount ?? 0)}
             subValue={summary ? `${summary.mawb_count} MAWB${summary.mawb_count === 1 ? '' : 's'}` : undefined}
-            icon={DollarSign} trend={billTrend} trendLabel="vs prior" className="border-t-2 border-t-blue-500"
+            icon={DollarSign} trend={billTrend} trendLabel="vs prior"
           />
           <KpiCard
             title="UPS Bill Amount"
             value={summaryQuery.isLoading ? '—' : fmt$Compact(summary?.ups_bill_amount ?? 0)}
-            icon={DollarSign} trend={upsTrend} trendLabel="vs prior" className="border-t-2 border-t-amber-500"
+            icon={DollarSign} trend={upsTrend} trendLabel="vs prior"
           />
         </div>
       </div>
@@ -259,11 +260,11 @@ export default function Profitability() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className={`rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/30 p-4 ${routes.length > 1 ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
           <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider mb-1">Bill vs. UPS Cost vs. Profit</h3>
-          <p className="text-[10px] text-slate-400 dark:text-slate-500 mb-2 font-medium">Grouped by {granularity} · {trend.reduce((s, d) => s + d.mawb_count, 0)} MAWBs in range</p>
+          <p className="text-[11px] text-slate-400 dark:text-slate-400 mb-2 font-medium">Grouped by {granularity} · {trend.reduce((s, d) => s + d.mawb_count, 0)} MAWBs in range</p>
           {trendQuery.isLoading ? (
             <div className="h-[280px] flex items-center justify-center text-slate-400"><RefreshCw className="animate-spin" size={20} /></div>
           ) : trend.length === 0 ? (
-            <div className="h-[280px] flex items-center justify-center text-xs text-slate-400 dark:text-slate-500 font-medium">No synced P&L data in this range yet.</div>
+            <div className="h-[280px] flex items-center justify-center text-xs text-slate-400 dark:text-slate-400 font-medium">No synced P&L data in this range yet.</div>
           ) : (
             <ReactECharts option={trendOption} style={{ height: 280 }} notMerge />
           )}
@@ -274,7 +275,7 @@ export default function Profitability() {
             <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider mb-1 flex items-center gap-1.5">
               <RouteIcon size={13} className="text-blue-500" /> Profit by Route
             </h3>
-            <p className="text-[10px] text-slate-400 dark:text-slate-500 mb-2 font-medium">Top {Math.min(routes.length, 8)} routes</p>
+            <p className="text-[11px] text-slate-400 dark:text-slate-400 mb-2 font-medium">Top {Math.min(routes.length, 8)} routes</p>
             <ReactECharts option={routeOption} style={{ height: 280 }} notMerge />
           </div>
         )}
@@ -283,7 +284,7 @@ export default function Profitability() {
       <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden bg-white dark:bg-slate-900/30">
         <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-200 dark:border-slate-800">
           <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider">MAWB Detail</h3>
-          <div className="flex gap-1 text-[10px] font-bold">
+          <div className="flex gap-1 text-[11px] font-bold">
             <button onClick={() => setSortKey('manifest_date')} className={`px-2 py-1 rounded ${sortKey === 'manifest_date' ? 'bg-primary text-white' : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>By Date</button>
             <button onClick={() => setSortKey('margin')} className={`px-2 py-1 rounded ${sortKey === 'margin' ? 'bg-primary text-white' : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>By GP Margin</button>
           </div>
@@ -291,12 +292,12 @@ export default function Profitability() {
         <table className="w-full text-left border-collapse">
           <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
             <tr>
-              <th className="px-4 py-2.5 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">MAWB</th>
-              <th className="px-4 py-2.5 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Date</th>
-              <th className="px-4 py-2.5 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-right">Bill Amount</th>
-              <th className="px-4 py-2.5 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-right">UPS Bill Amt</th>
-              <th className="px-4 py-2.5 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-right">GP/GL</th>
-              <th className="px-4 py-2.5 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-right">GP Margin</th>
+              <th className="px-4 py-2.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">MAWB</th>
+              <th className="px-4 py-2.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Date</th>
+              <th className="px-4 py-2.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-right">Bill Amount</th>
+              <th className="px-4 py-2.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-right">UPS Bill Amt</th>
+              <th className="px-4 py-2.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-right">GP/GL</th>
+              <th className="px-4 py-2.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-right">GP Margin</th>
               <th className="px-2 py-2.5"></th>
             </tr>
           </thead>
@@ -313,14 +314,14 @@ export default function Profitability() {
               const rowMargin = m.pnl_bill_amount ? (m.pnl_profit_loss / m.pnl_bill_amount) * 100 : 0;
               const positive = (m.pnl_profit_loss ?? 0) >= 0;
               return (
-                <tr key={m.id} className="cursor-pointer" onClick={() => navigate(`/app/mawb?mawb=${m.id}`)}>
+                <tr key={m.id} className="cursor-pointer" {...activatable(() => navigate(`/app/mawb?mawb=${m.id}`))}>
                   <td className="px-4 py-2 whitespace-nowrap text-xs font-semibold text-slate-900 dark:text-slate-100">{m.mawb_number}</td>
                   <td className="px-4 py-2 whitespace-nowrap text-xs text-slate-600 dark:text-slate-300">{fmtDate(m.manifest_date)}</td>
                   <td className="px-4 py-2 whitespace-nowrap text-xs text-right text-slate-700 dark:text-slate-200">{fmt$(m.pnl_bill_amount || 0)}</td>
                   <td className="px-4 py-2 whitespace-nowrap text-xs text-right text-slate-700 dark:text-slate-200">{fmt$(m.pnl_ups_bill_amount || 0)}</td>
                   <td className={`px-4 py-2 whitespace-nowrap text-xs text-right font-semibold ${positive ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>{fmt$(m.pnl_profit_loss || 0)}</td>
                   <td className={`px-4 py-2 whitespace-nowrap text-xs text-right font-medium ${positive ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>{rowMargin.toFixed(1)}%</td>
-                  <td className="px-2 py-2 text-slate-300 dark:text-slate-600"><ArrowRight size={13} /></td>
+                  <td className="px-2 py-2 text-slate-300 dark:text-slate-400"><ArrowRight size={13} /></td>
                 </tr>
               );
             })}

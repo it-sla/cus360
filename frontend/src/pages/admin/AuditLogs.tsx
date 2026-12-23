@@ -15,7 +15,7 @@ const ACTION_STYLE: Record<string, string> = {
 
 function ActionBadge({ action }: { action: string }) {
   const cls = ACTION_STYLE[action] || 'bg-slate-100 text-slate-600 border-slate-200';
-  return <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border capitalize ${cls}`}>{action}</span>;
+  return <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold border capitalize ${cls}`}>{action}</span>;
 }
 
 export default function AuditLogs() {
@@ -98,7 +98,7 @@ export default function AuditLogs() {
           <div className="overflow-x-auto min-h-[320px]">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50/90 border-b border-slate-200">
-                <tr className="text-[10px] uppercase font-bold tracking-wider text-slate-500">
+                <tr className="text-[11px] uppercase font-bold tracking-wider text-slate-500">
                   <th className="px-4 py-2.5">When</th>
                   <th className="px-4 py-2.5">Entity</th>
                   <th className="px-4 py-2.5">Action</th>

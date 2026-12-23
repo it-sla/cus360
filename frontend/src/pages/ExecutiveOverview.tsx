@@ -24,6 +24,7 @@ import { ExportButton } from '@/components/ExportButton';
 import { exportXlsx } from '@/lib/exportXlsx';
 import { useNavigate } from 'react-router-dom';
 import { DateRangeControl, CompareModeSelect } from '@/components/AnalyticsFilterBar';
+import { activatable } from '@/lib/activatable';
 
 export default function ExecutiveOverview() {
   const navigate = useNavigate();
@@ -79,9 +80,12 @@ export default function ExecutiveOverview() {
   const totalShipments = d.sp_manifest_report?.total_shipment_count || 0;
 
   // Latest MAWB manifest date for the live-data indicator (more operationally meaningful
-  // than the CRM scraper's last-run time).
+  // than the CRM scraper's last-run time). A freshly synced day is already in the cards but its
+  // bill amounts arrive on a later re-sync, so say so instead of looking like missing revenue.
+  const awaitingBilling = d.latest_manifest_awaiting_billing || 0;
   const syncLabel = d.latest_manifest_date
     ? `Latest manifest: ${new Date(d.latest_manifest_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`
+      + (awaitingBilling ? ` · ${awaitingBilling} AWB${awaitingBilling === 1 ? '' : 's'} awaiting bill amounts` : '')
     : 'No manifests yet';
 
   const arpu = kpi.avg_revenue_per_customer?.value || 0;
@@ -113,6 +117,14 @@ export default function ExecutiveOverview() {
   const weightTarget = crmTargets && crmTargets.target.vol_exp
     ? { actual: d.sp_manifest_report?.total_weight || 0, target: crmTargets.target.vol_exp, label: targetCardTitle, format: (n: number) => `${n.toLocaleString(undefined, { maximumFractionDigits: 0 })} kg` }
     : undefined;
+
+  // Import manifests are kept out of every export card above; this row shows them against the
+  // import targets, and only when the period has imports or an import target to measure against.
+  const imp = d.import_summary || { shipments: 0, pieces: 0, weight: 0, revenue: 0 };
+  const formatKg = (n: number) => `${n.toLocaleString(undefined, { maximumFractionDigits: 0 })} kg`;
+  const importTarget = (actual: number, target: number | null | undefined, format: (n: number) => string) =>
+    target ? { actual, target, label: targetCardTitle, format } : undefined;
+  const showImports = imp.shipments > 0 || !!(crmTargets && (crmTargets.target.pcs_imp || crmTargets.target.vol_imp || crmTargets.target.rev_imp));
 
   // --- REAL DATA MAPPINGS ---
   
@@ -256,15 +268,13 @@ export default function ExecutiveOverview() {
           icon={DollarSign}
           trend={rev.pop_pct}
           target={revenueTarget}
-          className="border-t-2 border-t-zinc-50"
           onClick={() => setSelectedKpi({ title: 'Gross Revenue', value: formatMoney(rev.value), data: { 'Top Revenue Driver': d.executive_insights?.top_revenue_driver?.company_name || 'N/A', 'Revenue per Shipment': formatMoney(d.operational_analytics?.revenue_per_shipment || 0), ...rev } })}
         />
         <KpiCard 
           title="Active Customers" 
           value={cust.value.toLocaleString()} 
           icon={Users} 
-          trend={cust.pop_pct} 
-          className="border-t-2 border-t-zinc-50"
+          trend={cust.pop_pct}
           onClick={() => setSelectedKpi({ title: 'Active Customers', value: cust.value.toLocaleString(), data: { 'Strategic Accounts': strategicCount, 'Dormant Customers': dormantCount, 'Active Customers List': cust.list || [] } })}
         />
         <KpiCard
@@ -272,15 +282,13 @@ export default function ExecutiveOverview() {
           value={totalShipments.toLocaleString()}
           icon={Package}
           trend={kpi.total_invoices?.pop_pct}
-          className="border-t-2 border-t-zinc-50"
           onClick={() => setSelectedKpi({ title: 'Total Shipments', value: totalShipments.toLocaleString(), data: { 'Total Packages': (d.operational_analytics as any)?.total_packages || 0, 'Avg Pkgs / Shipment': (d.operational_analytics as any)?.avg_packages_per_shipment?.toFixed(1) || 0, 'Countries Served': countriesServedCount } })}
         />
         <KpiCard 
           title="New Customers" 
           value={newAcct.value.toLocaleString()} 
           icon={UserPlus} 
-          trend={newAcct.pop_pct} 
-          className="border-t-2 border-t-zinc-50"
+          trend={newAcct.pop_pct}
           onClick={() => setSelectedKpi({ title: 'New Customers', value: newAcct.value.toLocaleString(), data: { 'New Customer Count': newAcct.value, 'Previous Period': newAcct.prev, 'Recent Onboards List': newAcct.list || [] } })}
         />
         <KpiCard 
@@ -288,14 +296,13 @@ export default function ExecutiveOverview() {
           value={reactivatedAcct.value.toLocaleString()} 
           icon={Repeat} 
           trend={reactivatedAcct.pop_pct} 
-          className="border-t-2 border-t-emerald-500 cursor-pointer"
+          className="cursor-pointer"
           onClick={() => setSelectedKpi({ title: 'Reactivated Customers', value: reactivatedAcct.value.toLocaleString(), data: { 'Reactivated Count': reactivatedAcct.value, 'Previous Period': reactivatedAcct.prev, 'Reactivated Customers List': reactivatedAcct.list || [] } })}
         />
         <KpiCard 
           title="Avg Rev per Customer" 
           value={formatMoney(arpu)} 
-          icon={TrendingUp} 
-          className="border-t-2 border-t-zinc-50"
+          icon={TrendingUp}
           onClick={() => setSelectedKpi({ title: 'Avg Rev per Customer', value: formatMoney(arpu), data: { 'Repeat Purchase Rate': d.customer_behavior?.repeat_purchase_rate ? `${d.customer_behavior.repeat_purchase_rate.toFixed(1)}%` : '0%', 'Value': arpu } })}
         />
       </div>
@@ -311,7 +318,6 @@ export default function ExecutiveOverview() {
             value={d.operational_analytics?.total_packages?.toLocaleString() || 0}
             icon={Package}
             target={packagesTarget}
-            className="border-t-2 border-t-blue-500/80"
             onClick={() => setSelectedKpi({ title: 'Total Packages', value: d.operational_analytics?.total_packages?.toLocaleString() || '0', data: d.operational_analytics })}
           />
 
@@ -321,7 +327,6 @@ export default function ExecutiveOverview() {
             value={`${(d.sp_manifest_report?.total_weight || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })} kg`}
             icon={Weight}
             target={weightTarget}
-            className="border-t-2 border-t-indigo-500/80"
             onClick={() => setSelectedKpi({ title: 'Total Weight', value: `${(d.sp_manifest_report?.total_weight || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })} kg`, data: d.sp_manifest_report })}
           />
 
@@ -330,7 +335,6 @@ export default function ExecutiveOverview() {
             title="Countries Served"
             value={countriesServedCount}
             icon={Globe}
-            className="border-t-2 border-t-sky-500/80"
             onClick={() => setSelectedKpi({ title: 'Countries Served', value: countriesServedCount.toString(), list: countries.map((c: any) => `${c.country || c.name || c} (${c.shipment_count || c.count || 0} shipments)`), data: countries })}
           />
 
@@ -339,7 +343,6 @@ export default function ExecutiveOverview() {
             title="Top Revenue Driver"
             value={d.executive_insights?.top_revenue_driver?.company_name || 'N/A'}
             icon={Trophy}
-            className="border-t-2 border-t-amber-500/80"
             onClick={() => setSelectedKpi({ 
               title: 'Top Revenue Driver', 
               value: d.executive_insights?.top_revenue_driver?.company_name || 'N/A', 
@@ -352,7 +355,6 @@ export default function ExecutiveOverview() {
             title="Avg Rev / Shipment"
             value={formatMoney(d.operational_analytics?.revenue_per_shipment || 0)}
             icon={DollarSign}
-            className="border-t-2 border-t-emerald-500/80"
             onClick={() => setSelectedKpi({ title: 'Avg Revenue per Shipment', value: formatMoney(d.operational_analytics?.revenue_per_shipment || 0), data: d.operational_analytics })}
           />
 
@@ -361,7 +363,6 @@ export default function ExecutiveOverview() {
             title="Growth Rate"
             value={d.kpi_cards?.growth_rate?.value !== undefined ? `${d.kpi_cards.growth_rate.value.toFixed(1)}%` : '0%'}
             icon={TrendingUp}
-            className="border-t-2 border-t-purple-500/80"
             onClick={() => setSelectedKpi({
               title: 'Revenue Growth Rate',
               value: d.kpi_cards?.growth_rate?.value !== undefined ? `${d.kpi_cards.growth_rate.value.toFixed(1)}%` : '0%',
@@ -376,6 +377,21 @@ export default function ExecutiveOverview() {
         </div>
       </div>
 
+      {showImports && (
+        <div>
+          <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 mb-3 tracking-tight">Imports</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+            <KpiCard title="Import Revenue" value={formatMoney(imp.revenue)} icon={DollarSign}
+              target={importTarget(imp.revenue, crmTargets?.target.rev_imp, formatMoney)} />
+            <KpiCard title="Import AWBs" value={imp.shipments.toLocaleString()} icon={Package} />
+            <KpiCard title="Import Packages" value={imp.pieces.toLocaleString()} icon={Package}
+              target={importTarget(imp.pieces, crmTargets?.target.pcs_imp, (n) => n.toLocaleString())} />
+            <KpiCard title="Import Weight" value={formatKg(imp.weight)} icon={Weight}
+              target={importTarget(imp.weight, crmTargets?.target.vol_imp, formatKg)} />
+          </div>
+        </div>
+      )}
+
       {/* 3. TOP CUSTOMERS & TOP DESTINATIONS CONTAINER */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Top Customers Container */}
@@ -389,7 +405,7 @@ export default function ExecutiveOverview() {
           <div className="border border-slate-100 rounded-xl overflow-hidden">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50/80 border-b border-slate-100">
-                <tr className="text-[10px] uppercase font-bold tracking-wider text-slate-500">
+                <tr className="text-[11px] uppercase font-bold tracking-wider text-slate-500">
                   <th className="px-4 py-2.5">Company</th>
                   <th className="px-4 py-2.5 text-right">Revenue</th>
                   <th className="px-4 py-2.5 text-right">AWBs</th>
@@ -429,7 +445,7 @@ export default function ExecutiveOverview() {
                   <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
                     <div className="h-full bg-blue-600 rounded-full" style={{ width: `${pct}%` }} />
                   </div>
-                  <div className="text-[10px] text-slate-500 w-24 text-right flex flex-col leading-tight">
+                  <div className="text-[11px] text-slate-500 w-24 text-right flex flex-col leading-tight">
                     <span className="font-bold text-slate-900">{formatMoney(dest.revenue)}</span>
                     <span>{dest.value} shipments</span>
                   </div>
@@ -489,7 +505,7 @@ export default function ExecutiveOverview() {
                               {mainLabel}
                             </span>
                             {subtitle && (
-                              <span className="text-[10px] text-slate-400 font-medium leading-tight mt-0.5">
+                              <span className="text-[11px] text-slate-400 font-medium leading-tight mt-0.5">
                                 ({subtitle})
                               </span>
                             )}
@@ -499,7 +515,7 @@ export default function ExecutiveOverview() {
                           <span className="text-xs font-black text-slate-900 dark:text-slate-100 block leading-tight">
                             {t.count} accts
                           </span>
-                          <span className="text-[10px] text-slate-400 font-semibold block leading-tight text-right">
+                          <span className="text-[11px] text-slate-400 font-semibold block leading-tight text-right">
                             {pct}%
                           </span>
                         </div>
@@ -519,19 +535,19 @@ export default function ExecutiveOverview() {
           <h2 className="text-sm font-bold text-slate-900 tracking-tight mb-4">Customer Distribution</h2>
           <div className="grid grid-cols-2 gap-3 h-[180px]">
             <div className="bg-slate-50/80 border border-slate-100 rounded-xl p-4 flex flex-col justify-center">
-              <p className="text-[10px] uppercase font-bold tracking-wider text-slate-500 mb-1">Active Customers</p>
+              <p className="text-[11px] uppercase font-bold tracking-wider text-slate-500 mb-1">Active Customers</p>
               <p className="text-2xl font-black text-slate-900">{cust.value}</p>
             </div>
             <div className="bg-slate-50/80 border border-slate-100 rounded-xl p-4 flex flex-col justify-center">
-              <p className="text-[10px] uppercase font-bold tracking-wider text-slate-500 mb-1">Dormant</p>
+              <p className="text-[11px] uppercase font-bold tracking-wider text-slate-500 mb-1">Dormant</p>
               <p className="text-2xl font-black text-slate-900">{dormantCount}</p>
             </div>
             <div className="bg-slate-50/80 border border-slate-100 rounded-xl p-4 flex flex-col justify-center">
-              <p className="text-[10px] uppercase font-bold tracking-wider text-slate-500 mb-1">New</p>
+              <p className="text-[11px] uppercase font-bold tracking-wider text-slate-500 mb-1">New</p>
               <p className="text-2xl font-black text-slate-900">{newAcct.value}</p>
             </div>
             <div className="bg-slate-50/80 border border-slate-100 rounded-xl p-4 flex flex-col justify-center">
-              <p className="text-[10px] uppercase font-bold tracking-wider text-slate-500 mb-1">VIP</p>
+              <p className="text-[11px] uppercase font-bold tracking-wider text-slate-500 mb-1">VIP</p>
               <p className="text-2xl font-black text-slate-900">{strategicCount}</p>
             </div>
           </div>
@@ -561,7 +577,7 @@ export default function ExecutiveOverview() {
             <div className="flex-1 overflow-y-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50/80 border-b border-slate-100 sticky top-0">
-                  <tr className="text-[10px] uppercase font-bold tracking-wider text-slate-500">
+                  <tr className="text-[11px] uppercase font-bold tracking-wider text-slate-500">
                     <th className="px-4 py-2.5 w-8">#</th>
                     <th className="px-4 py-2.5">Country</th>
                     <th className="px-4 py-2.5 text-right">Revenue</th>
@@ -616,7 +632,7 @@ export default function ExecutiveOverview() {
               ) : (
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50/80 border-b border-slate-100 sticky top-0">
-                    <tr className="text-[10px] uppercase font-bold tracking-wider text-slate-500">
+                    <tr className="text-[11px] uppercase font-bold tracking-wider text-slate-500">
                       <th className="px-4 py-2.5 w-8">#</th>
                       <th className="px-4 py-2.5">Company</th>
                       <th className="px-4 py-2.5 text-right">Revenue</th>
@@ -626,7 +642,7 @@ export default function ExecutiveOverview() {
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {(allCustomers?.items || []).map((c: any, i: number) => (
-                      <tr key={i} className="hover:bg-slate-50 transition-colors cursor-pointer" onClick={() => { setShowAllCustomers(false); navigate(`/app/customers/${c.company_id}`); }}>
+                      <tr key={i} className="hover:bg-slate-50 transition-colors cursor-pointer" {...activatable(() => { setShowAllCustomers(false); navigate(`/app/customers/${c.company_id}`); })}>
                         <td className="px-4 py-2.5 text-slate-400 font-medium">{c.rank ?? i + 1}</td>
                         <td className="px-4 py-2.5 font-semibold text-slate-800 max-w-[220px] truncate">{c.company_name}</td>
                         <td className="px-4 py-2.5 text-right font-bold text-slate-900">{formatMoney(c.revenue)}</td>
@@ -669,7 +685,7 @@ export default function ExecutiveOverview() {
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-400 mb-2">Detailed Metrics</h4>
               {(() => {
                 const data = selectedKpi.data;
-                if (!data) return <p className="text-xs text-slate-400 dark:text-zinc-500">No details available.</p>;
+                if (!data) return <p className="text-xs text-slate-400 dark:text-zinc-400">No details available.</p>;
 
                 // Helper for rendering array of items (like Countries or Companies)
                 const renderArrayItems = (arr: any[]) => (
@@ -704,7 +720,7 @@ export default function ExecutiveOverview() {
                                 )}
                               </div>
                             </div>
-                            {companyId && <ArrowRight size={14} className="text-slate-400 dark:text-zinc-500 shrink-0" />}
+                            {companyId && <ArrowRight size={14} className="text-slate-400 dark:text-zinc-400 shrink-0" />}
                           </div>
                         );
                       }
@@ -732,7 +748,7 @@ export default function ExecutiveOverview() {
                             <div key={idx} className="bg-slate-50 dark:bg-zinc-800/50 border border-slate-200/80 dark:border-zinc-700/60 p-3.5 rounded-xl space-y-2.5">
                               <div className="flex items-center justify-between">
                                 <span className="text-xs font-bold text-slate-700 dark:text-zinc-300">{formattedKey}</span>
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200/70 dark:bg-zinc-700 text-slate-600 dark:text-zinc-300">
+                                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-200/70 dark:bg-zinc-700 text-slate-600 dark:text-zinc-300">
                                   {val.length} items
                                 </span>
                               </div>

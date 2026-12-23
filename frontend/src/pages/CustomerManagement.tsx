@@ -180,7 +180,7 @@ export default function CustomerManagement() {
                     <td className="px-4 py-2 text-slate-500 dark:text-slate-400 font-mono text-xs">{row.icris_number ?? '—'}</td>
                     <td className="px-4 py-2 text-slate-900 dark:text-white font-medium">
                       {row.company_name}
-                      {row.is_provisional && <span className="ml-2 text-[10px] font-bold text-amber-700 bg-amber-50 dark:bg-amber-900/20 dark:text-amber-400 px-1.5 py-0.5 rounded border border-amber-200 dark:border-amber-800">PROVISIONAL</span>}
+                      {row.is_provisional && <span className="ml-2 text-[11px] font-bold text-amber-700 bg-amber-50 dark:bg-amber-900/20 dark:text-amber-400 px-1.5 py-0.5 rounded border border-amber-200 dark:border-amber-800">PROVISIONAL</span>}
                     </td>
                     <td className="px-4 py-2 text-slate-500 dark:text-slate-400">{row.phone || '—'}</td>
                     <td className="px-4 py-2 text-slate-500 dark:text-slate-400">{row.email || '—'}</td>
@@ -232,42 +232,42 @@ export default function CustomerManagement() {
 
             <div className="grid grid-cols-2 gap-3">
               <div className="col-span-2">
-                <label className="text-[10px] font-bold uppercase text-slate-400">ICRIS Number {modal.mode === 'add' && '*'}</label>
+                <label className="text-[11px] font-bold uppercase text-slate-400">ICRIS Number {modal.mode === 'add' && '*'}</label>
                 <input value={form.icris_number} disabled={modal.mode === 'edit'} onChange={(e) => setForm({ ...form, icris_number: e.target.value })}
                   className="w-full h-9 mt-1 px-2 border border-slate-200 dark:border-slate-800 rounded-lg bg-transparent text-sm disabled:opacity-50" />
               </div>
               <div className="col-span-2">
-                <label className="text-[10px] font-bold uppercase text-slate-400">Company Name *</label>
+                <label className="text-[11px] font-bold uppercase text-slate-400">Company Name *</label>
                 <input value={form.company_name} onChange={(e) => setForm({ ...form, company_name: e.target.value })}
                   className="w-full h-9 mt-1 px-2 border border-slate-200 dark:border-slate-800 rounded-lg bg-transparent text-sm" />
               </div>
               <div className="col-span-2">
-                <label className="text-[10px] font-bold uppercase text-slate-400">Legal Name</label>
+                <label className="text-[11px] font-bold uppercase text-slate-400">Legal Name</label>
                 <input value={form.legal_name} onChange={(e) => setForm({ ...form, legal_name: e.target.value })}
                   className="w-full h-9 mt-1 px-2 border border-slate-200 dark:border-slate-800 rounded-lg bg-transparent text-sm" />
               </div>
               <div>
-                <label className="text-[10px] font-bold uppercase text-slate-400">Phone</label>
+                <label className="text-[11px] font-bold uppercase text-slate-400">Phone</label>
                 <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })}
                   className="w-full h-9 mt-1 px-2 border border-slate-200 dark:border-slate-800 rounded-lg bg-transparent text-sm" />
               </div>
               <div>
-                <label className="text-[10px] font-bold uppercase text-slate-400">Email</label>
+                <label className="text-[11px] font-bold uppercase text-slate-400">Email</label>
                 <input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })}
                   className="w-full h-9 mt-1 px-2 border border-slate-200 dark:border-slate-800 rounded-lg bg-transparent text-sm" />
               </div>
               <div className="col-span-2">
-                <label className="text-[10px] font-bold uppercase text-slate-400">Address</label>
+                <label className="text-[11px] font-bold uppercase text-slate-400">Address</label>
                 <input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })}
                   className="w-full h-9 mt-1 px-2 border border-slate-200 dark:border-slate-800 rounded-lg bg-transparent text-sm" />
               </div>
               <div>
-                <label className="text-[10px] font-bold uppercase text-slate-400">PAN/VAT Number</label>
+                <label className="text-[11px] font-bold uppercase text-slate-400">PAN/VAT Number</label>
                 <input value={form.pan_vat_number} onChange={(e) => setForm({ ...form, pan_vat_number: e.target.value })}
                   className="w-full h-9 mt-1 px-2 border border-slate-200 dark:border-slate-800 rounded-lg bg-transparent text-sm" />
               </div>
               <div>
-                <label className="text-[10px] font-bold uppercase text-slate-400">Customer Type</label>
+                <label className="text-[11px] font-bold uppercase text-slate-400">Customer Type</label>
                 <select value={form.customer_type} onChange={(e) => setForm({ ...form, customer_type: e.target.value })}
                   className="w-full h-9 mt-1 px-2 border border-slate-200 dark:border-slate-800 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm">
                   <option value="">—</option>
@@ -275,14 +275,14 @@ export default function CustomerManagement() {
                 </select>
               </div>
               <div className="col-span-2">
-                <label className="text-[10px] font-bold uppercase text-slate-400">Status</label>
+                <label className="text-[11px] font-bold uppercase text-slate-400">Status</label>
                 <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}
                   className="w-full h-9 mt-1 px-2 border border-slate-200 dark:border-slate-800 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm">
                   {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
               </div>
               <div className="col-span-2">
-                <label className="text-[10px] font-bold uppercase text-slate-400">Notes</label>
+                <label className="text-[11px] font-bold uppercase text-slate-400">Notes</label>
                 <textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={2}
                   className="w-full mt-1 px-2 py-1.5 border border-slate-200 dark:border-slate-800 rounded-lg bg-transparent text-sm" />
               </div>

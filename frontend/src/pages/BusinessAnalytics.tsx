@@ -14,6 +14,7 @@ import { ExportButton } from '@/components/ExportButton';
 import { exportXlsx } from '@/lib/exportXlsx';
 import { DateRangeControl, CompareModeSelect, TIMEFRAME_LABELS, fmtShortDate } from '@/components/AnalyticsFilterBar';
 import { CompanyPicker, type PickedCompany } from '@/components/CompanyPicker';
+import { activatable } from '@/lib/activatable';
 
 /** Revenue-tier quick filter (client-side only) — distinct from the canonical account
  * SEGMENTS list in AnalyticsFilterBar, hence not reusing that name here. */
@@ -58,7 +59,7 @@ function CollapsibleSection({
 function FilterGroup({ label, children }: { label?: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1">
-      {label && <label className="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider">{label}</label>}
+      {label && <label className="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider">{label}</label>}
       {children}
     </div>
   );
@@ -70,7 +71,7 @@ const selectCls = `${inputCls} cursor-pointer appearance-none pr-7`;
 const DropdownWrapper = ({ children, className = '' }: { children: React.ReactNode, className?: string }) => (
   <div className={`relative ${className}`}>
     {children}
-    <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 text-[10px]">▼</div>
+    <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 text-[11px]">▼</div>
   </div>
 );
 
@@ -240,9 +241,10 @@ export default function BusinessAnalytics() {
     }, {});
     const statuses = Object.entries(statusMap).map(([name, val]) => ({ name, value: val }));
 
-    const confirmedCount = base.filter((c: any) => !c.is_provisional).length;
+    // Shipped in the period, billed or not -- the Executive Overview definition.
+    const activeCount = base.filter((c: any) => c.shipments > 0).length;
 
-    return { base, revTotal, shipTotal, weightTotal, countries, aes, concentrationData, statuses, confirmedCount, growingCount, decliningCount };
+    return { base, revTotal, shipTotal, weightTotal, countries, aes, concentrationData, statuses, activeCount, growingCount, decliningCount };
   }, [d, filters, selectedCompany, debouncedIcris]);
 
   const uniqueCountries = useMemo(() => {
@@ -269,7 +271,7 @@ export default function BusinessAnalytics() {
   }
 
   if (!analyticsData) return null;
-  const { base, revTotal, shipTotal, countries, aes, concentrationData, statuses, confirmedCount, growingCount, decliningCount } = analyticsData;
+  const { base, revTotal, shipTotal, countries, aes, concentrationData, statuses, activeCount, growingCount, decliningCount } = analyticsData;
 
   const exportExcel = () => exportXlsx(`revenue-analytics-${d.bounds?.c_start ?? ''}_${d.bounds?.c_end ?? ''}`, [
     {
@@ -381,7 +383,7 @@ export default function BusinessAnalytics() {
                       <button
                         key={tier.id}
                         onClick={() => updateFilter('revenueTier', tier.id)}
-                        className={`px-2 py-1 rounded text-[10px] font-bold border transition-colors ${
+                        className={`px-2 py-1 rounded text-[11px] font-bold border transition-colors ${
                           filters.revenueTier === tier.id ? 'bg-slate-900 border-slate-900 text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                         }`}
                       >
@@ -448,7 +450,7 @@ export default function BusinessAnalytics() {
                       <button
                         key={t.id}
                         onClick={() => updateFilter('growthTrend', t.id)}
-                        className={`px-2 py-1 rounded text-[10px] font-bold border transition-colors ${
+                        className={`px-2 py-1 rounded text-[11px] font-bold border transition-colors ${
                           filters.growthTrend === t.id ? 'bg-slate-900 border-slate-900 text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                         }`}
                       >
@@ -456,7 +458,7 @@ export default function BusinessAnalytics() {
                       </button>
                     ))}
                   </div>
-                  <p className="text-[10px] text-slate-400 font-medium mt-1">Compares revenue to the equivalent prior period.</p>
+                  <p className="text-[11px] text-slate-400 font-medium mt-1">Compares revenue to the equivalent prior period.</p>
                 </FilterGroup>
               </CollapsibleSection>
             </div>
@@ -466,17 +468,17 @@ export default function BusinessAnalytics() {
               <div className="grid grid-cols-3 gap-2 text-center bg-white rounded-lg border border-slate-200 p-2">
                 <div>
                   <p className="text-sm font-black text-slate-900">{base.length}</p>
-                  <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">of {d.revenue_analytics?.all_customers?.length ?? base.length} match</p>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">of {d.revenue_analytics?.all_customers?.length ?? base.length} match</p>
                 </div>
                 <div className="border-x border-slate-100">
                   <p className="text-sm font-black text-slate-900">{fmt$(revTotal)}</p>
-                  <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">revenue</p>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">revenue</p>
                 </div>
                 <div>
                   <p className="text-sm font-black text-slate-900">
                     <span className="text-emerald-600">{growingCount}↑</span> <span className="text-rose-600">{decliningCount}↓</span>
                   </p>
-                  <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">trend</p>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">trend</p>
                 </div>
               </div>
               <div className="flex items-center justify-between gap-3 pt-1">
@@ -526,7 +528,7 @@ export default function BusinessAnalytics() {
               <Filter size={14} className="text-primary" />
               <span>Filters</span>
               {activeFilterCount > 0 && (
-                <span className="w-5 h-5 bg-primary text-white text-[10px] font-black rounded-full flex items-center justify-center -mr-1">
+                <span className="w-5 h-5 bg-primary text-white text-[11px] font-black rounded-full flex items-center justify-center -mr-1">
                   {activeFilterCount}
                 </span>
               )}
@@ -565,10 +567,10 @@ export default function BusinessAnalytics() {
 
         {/* KPI CARDS GRID */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-          <KpiCard title={`${prefix} Revenue`} value={fmt$(revTotal)} icon={DollarSign} trend={d.kpi_cards?.total_billing?.pop_pct} className="border-t-2 border-t-emerald-500/80" />
-          <KpiCard title={`${prefix} Accounts`} value={fmtNum(confirmedCount)} icon={Users} trend={d.kpi_cards?.active_customers?.pop_pct} className="border-t-2 border-t-blue-500/80" />
-          <KpiCard title={`${prefix} Shipments`} value={fmtNum(shipTotal)} icon={Package} className="border-t-2 border-t-indigo-500/80" />
-          <KpiCard title="Avg Rev / Customer" value={fmt$(base.length > 0 ? revTotal/base.length : 0)} icon={TrendingUp} trend={d.kpi_cards?.avg_revenue_per_customer?.pop_pct} className="border-t-2 border-t-purple-500/80" />
+          <KpiCard title={`${prefix} Revenue`} value={fmt$(revTotal)} icon={DollarSign} trend={d.kpi_cards?.total_billing?.pop_pct} />
+          <KpiCard title={hasNarrowingFilter ? 'Filtered Active Customers' : 'Active Customers'} value={fmtNum(activeCount)} icon={Users} trend={d.kpi_cards?.active_customers?.pop_pct} />
+          <KpiCard title={`${prefix} Shipments`} value={fmtNum(shipTotal)} icon={Package} />
+          <KpiCard title="Avg Rev / Customer" value={fmt$(activeCount > 0 ? revTotal/activeCount : 0)} icon={TrendingUp} trend={d.kpi_cards?.avg_revenue_per_customer?.pop_pct} />
         </div>
 
         {/* CHARTS GRID (2-COLUMN EXPANDED VIEWPORT) */}
@@ -608,7 +610,7 @@ export default function BusinessAnalytics() {
                 <div className={`overflow-x-auto flex-1 ${showAllCountries ? 'overflow-y-auto max-h-[280px]' : ''}`}>
                   <table className="w-full text-left text-xs">
                     <thead className="bg-slate-50 border-b border-slate-200 sticky top-0">
-                      <tr className="text-[10px] uppercase font-bold tracking-wider text-slate-500">
+                      <tr className="text-[11px] uppercase font-bold tracking-wider text-slate-500">
                         <th className="px-3 py-2 text-left">Destination</th>
                         <th className="px-3 py-2 text-right">Revenue</th>
                         <th className="px-3 py-2 text-right">% Total</th>
@@ -659,7 +661,7 @@ export default function BusinessAnalytics() {
                 <div className={`overflow-x-auto flex-1 ${showAllAEs ? 'overflow-y-auto max-h-[280px]' : ''}`}>
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50 border-b border-slate-200 sticky top-0">
-                    <tr className="text-[10px] uppercase font-bold tracking-wider text-slate-500">
+                    <tr className="text-[11px] uppercase font-bold tracking-wider text-slate-500">
                       <th className="px-3 py-2 text-left">Account Executive</th>
                       <th className="px-3 py-2 text-right">Revenue</th>
                       <th className="px-3 py-2 text-right">% Total</th>
@@ -705,7 +707,7 @@ export default function BusinessAnalytics() {
 
           {/* Customer Status Distribution */}
           <ChartWrapper title={`${prefix} Customer Status Distribution`}>
-            <p className="text-[10px] text-slate-400 font-medium -mt-3 mb-2">Excludes accounts that have never shipped with us — see them via the Customer Status filter.</p>
+            <p className="text-[11px] text-slate-400 font-medium -mt-3 mb-2">Excludes accounts that have never shipped with us — see them via the Customer Status filter.</p>
             {statuses.length > 0 ? (
               <ReactECharts 
                 option={{
@@ -763,7 +765,7 @@ export default function BusinessAnalytics() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs whitespace-nowrap">
               <thead className="bg-slate-50/80 border-b border-slate-200">
-                <tr className="text-[10px] uppercase font-bold tracking-widest text-slate-500">
+                <tr className="text-[11px] uppercase font-bold tracking-widest text-slate-500">
                   <th className="px-5 py-3 text-left">Company</th>
                   <th className="px-4 py-3 text-left">ICRIS</th>
                   <th className="px-4 py-3 text-right">Revenue</th>
@@ -780,7 +782,7 @@ export default function BusinessAnalytics() {
                   base.slice(0, 10).map((row: any, i: number) => (
                     <tr
                       key={row.company_id || i}
-                      onClick={() => navigate(`/app/customers/${row.company_id}`)}
+                      {...activatable(() => navigate(`/app/customers/${row.company_id}`))}
                       className="transition-colors group cursor-pointer hover:bg-slate-50"
                     >
                       <td className="px-5 py-3 font-semibold text-slate-900 max-w-[200px] truncate" title={row.company_name}>{row.company_name}</td>
@@ -789,17 +791,17 @@ export default function BusinessAnalytics() {
                       <td className="px-4 py-3 text-right">
                         {row.prevRevenue === 0 && row.revenue > 0 ? (
                           row.isNew
-                            ? <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-blue-100 text-blue-700">New</span>
-                            : <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-amber-100 text-amber-700">Returning</span>
+                            ? <span className="px-1.5 py-0.5 rounded text-[11px] font-bold uppercase bg-blue-100 text-blue-700">New</span>
+                            : <span className="px-1.5 py-0.5 rounded text-[11px] font-bold uppercase bg-amber-100 text-amber-700">Returning</span>
                         ) :row.revenue === 0 && row.prevRevenue > 0 ? (
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-rose-100 text-rose-700">Lost</span>
+                          <span className="px-1.5 py-0.5 rounded text-[11px] font-bold uppercase bg-rose-100 text-rose-700">Lost</span>
                         ) : row.growth !== 0 ? (
                           <div className="inline-flex flex-col items-end">
                             <span className={`inline-flex items-center gap-0.5 font-bold ${row.growth > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
                               {row.growth > 0 ? <ArrowUpRight size={11} /> : <ArrowDownRight size={11} />}
                               {Math.abs(row.growth) > 999 ? '>999' : Math.abs(row.growth).toFixed(0)}%
                             </span>
-                            <span className="text-[10px] text-slate-400">{row.diff > 0 ? '+' : '−'}{fmt$(Math.abs(row.diff))}</span>
+                            <span className="text-[11px] text-slate-400">{row.diff > 0 ? '+' : '−'}{fmt$(Math.abs(row.diff))}</span>
                           </div>
                         ) : <span className="text-slate-400">—</span>}
                       </td>

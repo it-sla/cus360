@@ -35,9 +35,7 @@ import Leaderboard from './pages/Leaderboard';
 import Alerts from './pages/Alerts';
 import Pipeline from './pages/Pipeline';
 import Users from './pages/admin/Users';
-import Roles from './pages/admin/Roles';
 import AuditLogs from './pages/admin/AuditLogs';
-import Settings from './pages/admin/Settings';
 import AEPerformance from './pages/AEPerformance';
 import TerritoryPerformance from './pages/TerritoryPerformance';
 
@@ -171,19 +169,9 @@ export default function App() {
                 <Users />
               </RequireAdmin>
             )} />
-            <Route path="roles" element={(
-              <RequireAdmin>
-                <Roles />
-              </RequireAdmin>
-            )} />
             <Route path="audit-logs" element={(
               <RequireAdmin>
                 <AuditLogs />
-              </RequireAdmin>
-            )} />
-            <Route path="settings" element={(
-              <RequireAdmin>
-                <Settings />
               </RequireAdmin>
             )} />
           </Route>

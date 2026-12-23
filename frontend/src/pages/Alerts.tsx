@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth';
+import { activatable } from '@/lib/activatable';
 
 interface Alert {
   id: string;
@@ -23,6 +24,7 @@ interface Alert {
   metric_value: number | null;
   date: string;
   ae_code: string | null;
+  is_backlog: boolean;
 }
 
 const getIcon = (type: string) => {
@@ -42,9 +44,8 @@ const getIcon = (type: string) => {
 const SEVERITY_ORDER: Record<string, number> = { high: 0, medium: 1, low: 2, info: 3 };
 const SEVERITY_LABEL: Record<string, string> = { high: 'High', medium: 'Medium', low: 'Low', info: 'Info' };
 const SEVERITY_DOT: Record<string, string> = { high: 'bg-rose-500', medium: 'bg-amber-500', low: 'bg-slate-400', info: 'bg-blue-500' };
-const SEVERITY_TEXT: Record<string, string> = { high: 'text-rose-600 dark:text-rose-400', medium: 'text-amber-600 dark:text-amber-400', low: 'text-slate-500 dark:text-slate-400', info: 'text-blue-600 dark:text-blue-400' };
+const SEVERITY_TEXT: Record<string, string> = { high: 'text-rose-600 dark:text-rose-400', medium: 'text-amber-700 dark:text-amber-400', low: 'text-slate-500 dark:text-slate-400', info: 'text-blue-600 dark:text-blue-400' };
 const SEVERITY_RING: Record<string, string> = { high: 'ring-rose-500/40', medium: 'ring-amber-500/40', low: 'ring-slate-400/40', info: 'ring-blue-500/40' };
-const SEVERITY_BAR: Record<string, string> = { high: 'border-l-rose-500', medium: 'border-l-amber-500', low: 'border-l-slate-300 dark:border-l-slate-600', info: 'border-l-blue-500' };
 
 const CATEGORIES = [
   { key: 'Customer', label: 'Customer' },
@@ -71,6 +72,7 @@ export default function Alerts() {
   const [aeFilter, setAeFilter] = useState<string>('');
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState<'severity' | 'metric'>('severity');
+  const [view, setView] = useState<'current' | 'backlog' | 'all'>('current');
   const [page, setPage] = useState(0);
 
   const { data, isLoading, dataUpdatedAt, refetch, isFetching } = useQuery({
@@ -91,7 +93,10 @@ export default function Alerts() {
   // AE code here.
   const aeOptions = (aeListQuery.data ?? []).filter((a: any) => !['SB', 'RTL', 'JS'].includes(a.ae_code));
 
-  const aeScoped = useMemo(() => (aeFilter ? allAlerts.filter((a) => a.ae_code === aeFilter) : allAlerts), [allAlerts, aeFilter]);
+  const aeAll = useMemo(() => (aeFilter ? allAlerts.filter((a) => a.ae_code === aeFilter) : allAlerts), [allAlerts, aeFilter]);
+  const backlogCount = aeAll.filter((a) => a.is_backlog).length;
+  const viewCounts = { current: aeAll.length - backlogCount, backlog: backlogCount, all: aeAll.length };
+  const aeScoped = useMemo(() => (view === 'all' ? aeAll : aeAll.filter((a) => a.is_backlog === (view === 'backlog'))), [aeAll, view]);
 
   const severityCounts = useMemo(() => {
     const counts: Record<string, number> = { high: 0, medium: 0, low: 0, info: 0 };
@@ -114,7 +119,7 @@ export default function Alerts() {
   }, [aeScoped, severityFilter, categoryFilter, search, sortBy]);
 
   // Any filter/sort change invalidates the current page.
-  useEffect(() => { setPage(0); }, [severityFilter, categoryFilter, aeFilter, search, sortBy]);
+  useEffect(() => { setPage(0); }, [severityFilter, categoryFilter, aeFilter, search, sortBy, view]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const pageRows = filtered.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
@@ -129,6 +134,7 @@ export default function Alerts() {
     // alerts), not navigate away to AE Performance where none of that list exists.
     else if (alert.entity_type === 'ae' && alert.entity_name) {
       setAeFilter(alert.entity_name);
+      setView('all'); // the rollup counts old and new dormant accounts alike
       setCategoryFilter('Customer');
       setSeverityFilter(null);
     }
@@ -150,7 +156,7 @@ export default function Alerts() {
           </div>
           <div className="flex items-center gap-2">
             {isSuperAdmin && <button
-              onClick={() => sendTierEmailsMutation.mutate()}
+              onClick={() => { if (window.confirm('Email the Tier Shipping Gap digest to AEs and admins now?')) sendTierEmailsMutation.mutate(); }}
               disabled={sendTierEmailsMutation.isPending}
               title="Sends the Tier Shipping Gap email digest right now, outside its daily schedule"
               className="h-9 px-3 flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
@@ -158,7 +164,7 @@ export default function Alerts() {
               <Mail size={14} className={sendTierEmailsMutation.isPending ? 'animate-pulse' : ''} /> Send Tier Alert Emails
             </button>}
             {isSuperAdmin && <button
-              onClick={() => sendWeeklyReportMutation.mutate()}
+              onClick={() => { if (window.confirm('Email the weekly report to AEs and admins now?')) sendWeeklyReportMutation.mutate(); }}
               disabled={sendWeeklyReportMutation.isPending}
               title="Sends the weekly report email right now, outside its Monday schedule"
               className="h-9 px-3 flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
@@ -204,6 +210,19 @@ export default function Alerts() {
           </div>
         )}
 
+        <div role="group" aria-label="Alert age" className="flex gap-1">
+          {([['current', 'New (last 30 days)'], ['backlog', 'Backlog'], ['all', 'All']] as const).map(([key, label]) => (
+            <button
+              key={key}
+              onClick={() => setView(key)}
+              aria-pressed={view === key}
+              className={`h-8 px-3 rounded-lg text-xs font-semibold border ${view === key ? 'bg-slate-900 text-white border-slate-900 dark:bg-slate-100 dark:text-slate-900' : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'}`}
+            >
+              {label} · {viewCounts[key].toLocaleString()}
+            </button>
+          ))}
+        </div>
+
         {/* Severity summary — doubles as the severity filter, replacing a separate pill row */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {(['high', 'medium', 'low', 'info'] as const).map((sev) => {
@@ -220,7 +239,7 @@ export default function Alerts() {
               >
                 <div className="flex items-center gap-1.5 mb-1">
                   <span className={`w-2 h-2 rounded-full ${SEVERITY_DOT[sev]}`} />
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{SEVERITY_LABEL[sev]}</span>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{SEVERITY_LABEL[sev]}</span>
                 </div>
                 <div className={`text-xl font-black tabular-nums ${SEVERITY_TEXT[sev]}`}>{(severityCounts[sev] || 0).toLocaleString()}</div>
               </button>
@@ -233,14 +252,14 @@ export default function Alerts() {
           <div className="relative flex-1 min-w-[180px] sm:max-w-xs">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
-              value={search}
+              aria-label="Search alerts" value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search alerts…"
               className="w-full h-9 pl-8 pr-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs outline-none focus:ring-2 focus:ring-primary/40"
             />
           </div>
           <select
-            value={categoryFilter}
+            aria-label="Filter by category" value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
             className="h-9 px-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 outline-none"
           >
@@ -248,7 +267,7 @@ export default function Alerts() {
             {CATEGORIES.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
           </select>
           <select
-            value={aeFilter}
+            aria-label="Filter by account executive" value={aeFilter}
             onChange={(e) => setAeFilter(e.target.value)}
             className="h-9 px-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 outline-none"
           >
@@ -266,7 +285,7 @@ export default function Alerts() {
             </button>
           )}
           <select
-            value={sortBy}
+            aria-label="Sort alerts" value={sortBy}
             onChange={(e) => setSortBy(e.target.value as any)}
             className="h-9 px-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 outline-none sm:ml-auto"
           >
@@ -300,20 +319,21 @@ export default function Alerts() {
                 return (
                   <div
                     key={alert.id}
-                    onClick={() => clickable && handleClick(alert)}
-                    className={`flex items-start gap-3 px-4 py-3 border-l-4 ${SEVERITY_BAR[alert.severity]} ${clickable ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50' : ''} transition-colors`}
+                    {...(clickable ? activatable(() => handleClick(alert)) : {})}
+                    className={`flex items-start gap-3 px-4 py-3 ${clickable ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50' : ''} transition-colors`}
                   >
                     <span className={`mt-0.5 shrink-0 ${SEVERITY_TEXT[alert.severity]}`}>{getIcon(alert.type)}</span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline gap-2 flex-wrap">
                         <span className="font-semibold text-slate-900 dark:text-white text-sm leading-tight">{alert.title}</span>
-                        <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">{alert.category}</span>
+                        <span className={`text-[11px] font-bold uppercase tracking-wide ${SEVERITY_TEXT[alert.severity]}`}>{alert.severity}</span>
+                        <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-400">{alert.category}</span>
                       </div>
                       <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">{alert.description}</div>
                     </div>
                     <div className="shrink-0 text-right pl-2">
                       <div className="font-mono text-xs font-semibold text-slate-700 dark:text-slate-300">{metricLabel(alert)}</div>
-                      <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">{alert.ae_code || '—'} · {alert.date}</div>
+                      <div className="text-[11px] text-slate-400 dark:text-slate-400 mt-0.5">{alert.ae_code || '—'} · {alert.date}</div>
                     </div>
                   </div>
                 );
@@ -324,7 +344,7 @@ export default function Alerts() {
             <div className="flex items-center justify-between px-4 py-2.5 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
               <span>{page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, filtered.length)} of {filtered.length}</span>
               <div className="flex gap-2">
-                <button disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))} className="p-1.5 rounded-md border border-slate-200 dark:border-slate-700 disabled:opacity-30 hover:bg-slate-50 dark:hover:bg-slate-800">
+                <button disabled={page === 0} aria-label="Previous page" onClick={() => setPage((p) => Math.max(0, p - 1))} className="p-1.5 rounded-md border border-slate-200 dark:border-slate-700 disabled:opacity-30 hover:bg-slate-50 dark:hover:bg-slate-800">
                   <ChevronLeft size={14} />
                 </button>
                 <button disabled={page >= totalPages - 1} onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))} className="p-1.5 rounded-md border border-slate-200 dark:border-slate-700 disabled:opacity-30 hover:bg-slate-50 dark:hover:bg-slate-800">

@@ -11,6 +11,8 @@ import { ShipmentDetailDrawer } from './AirWaybills';
 import { DateRangeControl, resolveTimeframeDates } from '@/components/AnalyticsFilterBar';
 import { ExportButton } from '@/components/ExportButton';
 import { exportXlsx, fetchAllPages, warnIfTruncated } from '@/lib/exportXlsx';
+import { activatable } from '@/lib/activatable';
+import { awaitingBill } from '@/lib/utils';
 
 function useDebounce<T>(value: T, delay: number): T {
   const [debouncedValue, setDebouncedValue] = useState<T>(value);
@@ -53,7 +55,7 @@ const HAWB_STATUS: Record<string, { label: string; cls: string }> = {
 
 function HawbStatusBadge({ status }: { status: string | null }) {
   const conf = HAWB_STATUS[status || 'unmatched'] || HAWB_STATUS.unmatched;
-  return <span className={`inline-block px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide border ${conf.cls}`}>{conf.label}</span>;
+  return <span className={`inline-block px-1.5 py-0.5 rounded text-[11px] font-bold uppercase tracking-wide border ${conf.cls}`}>{conf.label}</span>;
 }
 
 /** Why a HAWB isn't linked to a customer, stated with the actual offending value from the
@@ -177,7 +179,7 @@ export default function MasterAirWaybills() {
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-400" size={14} />
           <input 
             type="text" 
-            placeholder="Search MAWB Number..." 
+            aria-label="Search MAWB number" placeholder="Search MAWB Number..." 
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full h-8 pl-8 pr-3 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 rounded text-xs font-medium text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500 focus:bg-white dark:bg-slate-900/50 transition-colors placeholder:font-normal placeholder:text-slate-400 dark:text-slate-400"
@@ -189,7 +191,7 @@ export default function MasterAirWaybills() {
         <div className="relative">
           <PlaneTakeoff size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none z-10" />
           <select
-            value={filters.flight_number}
+            aria-label="Filter by airline" value={filters.flight_number}
             onChange={e => setFilters(f => ({ ...f, flight_number: e.target.value }))}
             className="h-8 pl-7 pr-6 bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded text-xs font-medium text-slate-800 dark:text-slate-200 outline-none hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer appearance-none shadow-sm"
           >
@@ -221,13 +223,13 @@ export default function MasterAirWaybills() {
             <table className="w-full text-left border-collapse">
               <thead className="sticky top-0 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 z-10">
                 <tr>
-                  <th className="px-4 py-2.5 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">MAWB Number</th>
-                  <th className="px-4 py-2.5 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">Manifest Date</th>
-                  <th className="px-4 py-2.5 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">Flight</th>
-                  <th className="px-4 py-2.5 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">Route</th>
-                  <th className="px-4 py-2.5 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap text-right">Shipments</th>
-                  <th className="px-4 py-2.5 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap text-right">Packages</th>
-                  <th className="px-4 py-2.5 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap text-right">Weight</th>
+                  <th className="px-4 py-2.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">MAWB Number</th>
+                  <th className="px-4 py-2.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">Manifest Date</th>
+                  <th className="px-4 py-2.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">Flight</th>
+                  <th className="px-4 py-2.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">Route</th>
+                  <th className="px-4 py-2.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap text-right">Shipments</th>
+                  <th className="px-4 py-2.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap text-right">Packages</th>
+                  <th className="px-4 py-2.5 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap text-right">Weight</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50">
@@ -249,7 +251,7 @@ export default function MasterAirWaybills() {
                   mawbs.map((m: any) => (
                     <tr
                       key={m.id}
-                      onClick={() => setSelectedMawbId(m.id)}
+                      {...activatable(() => setSelectedMawbId(m.id))}
                       className={`group cursor-pointer transition-colors ${selectedMawbId === m.id ? 'bg-slate-100 dark:bg-slate-800' : ''}`}
                     >
                       <td className="px-4 py-2 whitespace-nowrap">
@@ -282,14 +284,14 @@ export default function MasterAirWaybills() {
             </div>
             <div className="flex gap-1">
               <button
-                onClick={() => setPage(p => Math.max(0, p - 1))}
+                aria-label="Previous page" onClick={() => setPage(p => Math.max(0, p - 1))}
                 disabled={page === 0}
                 className="w-8 h-8 flex items-center justify-center rounded border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 disabled:opacity-50 disabled:bg-slate-50 dark:disabled:bg-slate-800/50"
               >
                 <ChevronLeft size={14} />
               </button>
               <button
-                onClick={() => setPage(p => p + 1)}
+                aria-label="Next page" onClick={() => setPage(p => p + 1)}
                 disabled={(page + 1) * 50 >= totalCount}
                 className="w-8 h-8 flex items-center justify-center rounded border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 disabled:opacity-50 disabled:bg-slate-50 dark:disabled:bg-slate-800/50"
               >
@@ -308,7 +310,7 @@ export default function MasterAirWaybills() {
             onClick={() => openedViaDeepLink ? navigate(-1) : setSelectedMawbId(null)}
             className="fixed inset-0 bg-slate-900/30 backdrop-blur-xs z-40 transition-opacity"
           />
-          <div className="fixed inset-y-0 right-0 z-50 w-[540px] bg-white dark:bg-slate-900/50 border-l border-slate-200 dark:border-slate-800 flex flex-col shadow-2xl animate-in slide-in-from-right duration-200">
+          <div className="fixed inset-y-0 right-0 z-50 w-[720px] max-w-full bg-white dark:bg-slate-900/50 border-l border-slate-200 dark:border-slate-800 flex flex-col shadow-2xl animate-in slide-in-from-right duration-200">
             <MawbDetailDrawer
               mawbId={selectedMawbId}
               onClose={() => openedViaDeepLink ? navigate(-1) : setSelectedMawbId(null)}
@@ -396,15 +398,18 @@ function MawbDetailDrawer({ mawbId, onClose }: { mawbId: string, onClose: () => 
 
   if (!mawb) return null;
 
+  // pnl_* fields are stripped server-side for roles without Profitability access.
+  const showPnl = !!mawb.pnl_synced_at;
+
   return (
     <>
       <div className="shrink-0 px-6 py-5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 flex items-start justify-between">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold tracking-widest uppercase">MAWB</span>
+            <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[11px] font-bold tracking-widest uppercase">MAWB</span>
             <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{fmtDate(mawb.manifest_date)}</span>
             {mawb.manifest_direction && (
-              <span className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[9px] font-bold uppercase tracking-wide">{mawb.manifest_direction}</span>
+              <span className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-bold uppercase tracking-wide">{mawb.manifest_direction}</span>
             )}
           </div>
           <h2 className="text-xl font-black text-slate-900 dark:text-slate-100 font-mono tracking-tight">{mawb.mawb_number}</h2>
@@ -422,7 +427,7 @@ function MawbDetailDrawer({ mawbId, onClose }: { mawbId: string, onClose: () => 
               {recheckStatus?.state === 'running' ? 'Re-checking…' : 'Re-check CRM'}
             </button>
           )}
-          <button onClick={onClose} className="p-1.5 text-slate-400 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-700 dark:text-slate-200 rounded-md transition-colors">
+          <button aria-label="Close" onClick={onClose} className="p-1.5 text-slate-400 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-700 dark:text-slate-200 rounded-md transition-colors">
             <X size={16} />
           </button>
         </div>
@@ -443,24 +448,24 @@ function MawbDetailDrawer({ mawbId, onClose }: { mawbId: string, onClose: () => 
 
           <div className="grid grid-cols-2 gap-4">
             <div className="p-3 bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded shadow-sm">
-              <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1"><MapPin size={11} /> Routing</div>
+              <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1"><MapPin size={11} /> Routing</div>
               <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                 {mawb.origin || '?'} <ArrowRight size={12} className="text-slate-400 dark:text-slate-400" /> {mawb.destination || '?'}
               </div>
               <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium">Flight: {mawb.flight_number || 'N/A'}</div>
             </div>
             <div className="p-3 bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded shadow-sm">
-              <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1"><Weight size={11} /> Total Weight</div>
+              <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1"><Weight size={11} /> Total Weight</div>
               <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">{fmtWeight(mawb.row_actual_weight || 0)}</div>
               <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium">{mawb.shipment_count} HAWBs • {mawb.row_pieces} Pkgs</div>
             </div>
             <div className="p-3 bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded shadow-sm">
-              <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1"><DollarSign size={11} /> Billable Revenue</div>
+              <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1"><DollarSign size={11} /> Billable Revenue</div>
               <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">{fmt$(totalRevenue)}</div>
               <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium">Prepaid + Freight Collect + Free Domicile</div>
             </div>
             <div className="p-3 bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded shadow-sm">
-              <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1"><Users size={11} /> Customers</div>
+              <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1"><Users size={11} /> Customers</div>
               <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">{mawb.customer_count ?? '—'} linked</div>
               {missingIcris > 0 && (
                 <div className="text-xs text-amber-600 dark:text-amber-400 mt-1 font-semibold flex items-center gap-1">
@@ -478,9 +483,9 @@ function MawbDetailDrawer({ mawbId, onClose }: { mawbId: string, onClose: () => 
               <table className="w-full text-left">
                 <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
                   <tr>
-                    <th className="px-3 py-2 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">Pay Term</th>
-                    <th className="px-3 py-2 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase text-right">Shipments</th>
-                    <th className="px-3 py-2 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase text-right">Weight</th>
+                    <th className="px-3 py-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase">Pay Term</th>
+                    <th className="px-3 py-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase text-right">Shipments</th>
+                    <th className="px-3 py-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase text-right">Weight</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 text-xs">
@@ -505,19 +510,19 @@ function MawbDetailDrawer({ mawbId, onClose }: { mawbId: string, onClose: () => 
               </h3>
               <div className="grid grid-cols-3 gap-4">
                 <div className="p-3 bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded shadow-sm">
-                  <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Bill Amount</div>
+                  <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Bill Amount</div>
                   <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">{fmt$(mawb.pnl_bill_amount || 0)}</div>
                 </div>
                 <div className="p-3 bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded shadow-sm">
-                  <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">UPS Bill Amount</div>
+                  <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">UPS Bill Amount</div>
                   <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">{fmt$(mawb.pnl_ups_bill_amount || 0)}</div>
                 </div>
                 <div className="p-3 bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded shadow-sm">
-                  <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Profit / Loss</div>
+                  <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Profit / Loss</div>
                   <div className={`text-sm font-semibold ${(mawb.pnl_profit_loss ?? 0) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>{fmt$(mawb.pnl_profit_loss || 0)}</div>
                 </div>
               </div>
-              <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-2 font-medium">Synced {fmtDate(mawb.pnl_synced_at)}</div>
+              <div className="text-[11px] text-slate-400 dark:text-slate-400 mt-2 font-medium">Synced {fmtDate(mawb.pnl_synced_at)}</div>
             </div>
           )}
 
@@ -525,57 +530,58 @@ function MawbDetailDrawer({ mawbId, onClose }: { mawbId: string, onClose: () => 
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider flex items-center gap-2">
                 <FileText size={14} className="text-blue-500" /> House Air Waybills
-                <span className="text-slate-400 dark:text-slate-500 font-medium normal-case tracking-normal">({filteredShipments.length} of {mawb.shipments?.length || 0})</span>
+                <span className="text-slate-400 dark:text-slate-400 font-medium normal-case tracking-normal">({filteredShipments.length} of {mawb.shipments?.length || 0})</span>
               </h3>
             </div>
             <div className="relative mb-3">
               <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
-                value={hawbSearch}
+                aria-label="Search house air waybills" value={hawbSearch}
                 onChange={e => setHawbSearch(e.target.value)}
                 placeholder="Search HAWB, shipper, consignee, destination..."
                 className="w-full h-8 pl-8 pr-3 bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-lg text-xs text-slate-800 dark:text-slate-200 outline-none focus:border-primary"
               />
             </div>
-            <div className="border border-slate-200 dark:border-slate-800 rounded overflow-hidden shadow-sm">
+            <div className="border border-slate-200 dark:border-slate-800 rounded overflow-x-auto shadow-sm">
               <table className="w-full text-left">
                 <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
                   <tr>
-                    <th className="px-3 py-2 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">HAWB</th>
-                    <th className="px-3 py-2 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">Shipper / Consignee</th>
-                    <th className="px-3 py-2 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">Dest</th>
-                    <th className="px-3 py-2 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase text-right">Pcs</th>
-                    <th className="px-3 py-2 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase text-right">Weight</th>
-                    <th className="px-3 py-2 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase text-right">Revenue</th>
+                    <th className="px-3 py-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase">HAWB</th>
+                    <th className="px-3 py-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase">Shipper / Consignee</th>
+                    <th className="px-3 py-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase">Dest</th>
+                    <th className="px-3 py-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase text-right">Pcs</th>
+                    <th className="px-3 py-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase text-right">Weight</th>
+                    <th className="px-3 py-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase text-right">Revenue</th>
+                    {showPnl && <th className="px-3 py-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase text-right">Profit / Loss</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 text-xs">
                   {filteredShipments.map((s: any) => (
                     <tr key={s.id} className="group">
                       <td className="px-3 py-2">
-                        <div className="font-semibold text-blue-600 dark:text-blue-400 cursor-pointer hover:underline flex items-center gap-1" onClick={() => setSelectedHawbId(s.id)}>
+                        <div className="font-semibold text-blue-600 dark:text-blue-400 cursor-pointer hover:underline flex items-center gap-1" {...activatable(() => setSelectedHawbId(s.id))}>
                           <Hash size={10} className="shrink-0" />{s.shipment_number}
                         </div>
                         <div className="mt-1 flex items-center gap-1.5">
                           <HawbStatusBadge status={s.match_status} />
-                          <span className="text-[9px] text-slate-400 dark:text-slate-500 uppercase">{s.bill_type || 'Unknown'}</span>
+                          <span className="text-[11px] text-slate-400 dark:text-slate-400 uppercase">{s.bill_type || 'Unknown'}</span>
                         </div>
                       </td>
                       <td className="px-3 py-2">
                         <div className="text-slate-800 dark:text-slate-200 font-medium truncate max-w-[140px]" title={s.shipper_name}>{s.shipper_name || '—'}</div>
-                        <div className="text-[10px] text-slate-400 dark:text-slate-500 truncate max-w-[140px]" title={s.importer_name}>→ {s.importer_name || '—'}</div>
+                        <div className="text-[11px] text-slate-400 dark:text-slate-400 truncate max-w-[140px]" title={s.importer_name}>→ {s.importer_name || '—'}</div>
                         {s.company_id ? (
                           <div
-                            className="text-[10px] text-teal-600 font-semibold cursor-pointer hover:underline mt-0.5 flex items-center gap-1"
-                            onClick={() => navigate(`/app/customers/${s.company_id}`)}
+                            className="text-[11px] text-teal-600 font-semibold cursor-pointer hover:underline mt-0.5 flex items-center gap-1"
+                            {...activatable(() => navigate(`/app/customers/${s.company_id}`))}
                           >
                             <Building2 size={10} /> {s.company?.icris_number} · {s.company?.company_name}
                           </div>
                         ) : (() => {
                           const d = linkageDetail(s);
                           return d ? (
-                            <div className={`text-[10px] font-semibold mt-0.5 flex items-center gap-1 ${d.tone}`} title={`Manifest name: ${s.source_customer_name || '—'}`}>
+                            <div className={`text-[11px] font-semibold mt-0.5 flex items-center gap-1 ${d.tone}`} title={`Manifest name: ${s.source_customer_name || '—'}`}>
                               <AlertTriangle size={10} className="shrink-0" /> {d.text}
                             </div>
                           ) : null;
@@ -587,13 +593,23 @@ function MawbDetailDrawer({ mawbId, onClose }: { mawbId: string, onClose: () => 
                         {s.weight ? fmtWeight(s.weight) : '—'}
                       </td>
                       <td className="px-3 py-2 text-right font-medium whitespace-nowrap">
-                        {s.revenue > 0 ? <span className="text-emerald-600 dark:text-emerald-400">{fmt$(s.revenue)}</span> : <span className="text-slate-400 dark:text-slate-500">—</span>}
+                        {awaitingBill(s.pay_term, s.revenue) ? <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">Awaiting</span> : s.revenue > 0 ? <span className="text-emerald-600 dark:text-emerald-400">{fmt$(s.revenue)}</span> : <span className="text-slate-400 dark:text-slate-400">—</span>}
                       </td>
+                      {showPnl && (
+                        <td className="px-3 py-2 text-right whitespace-nowrap">
+                          {s.pnl_ups_bill_amount != null && s.pnl_profit_loss != null ? (
+                            <>
+                              <div className={`font-semibold ${Number(s.pnl_profit_loss) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>{fmt$(Number(s.pnl_profit_loss))}</div>
+                              <div className="text-[11px] text-slate-400 dark:text-slate-400">UPS {fmt$(Number(s.pnl_ups_bill_amount))}</div>
+                            </>
+                          ) : <span className="text-slate-400 dark:text-slate-400">—</span>}
+                        </td>
+                      )}
                     </tr>
                   ))}
                   {filteredShipments.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="px-3 py-6 text-center text-slate-400 dark:text-slate-400 italic">
+                      <td colSpan={showPnl ? 7 : 6} className="px-3 py-6 text-center text-slate-400 dark:text-slate-400 italic">
                         {hawbSearch ? 'No HAWBs match your search' : 'No shipments attached'}
                       </td>
                     </tr>

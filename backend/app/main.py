@@ -21,7 +21,7 @@ from .ae_targets import AeTargetWorkbookError, import_ae_targets
 from .crm_backfills import cancel_backfill,create_backfill,create_incremental,customer_master_ready,earliest_state,incremental_range,pause_backfill,resume_backfill,watermark_state,activate_next_chunk
 from .customer_segments import recompute_customer_segments, KEY_ACCOUNT_AE_CODES
 from .tier_alerts import get_tier_shipping_gap_breaches
-from .email_notifications import send_tier_alert_digests, send_weekly_report, send_password_reset_email
+from .email_notifications import send_tier_alert_digests, send_weekly_report, send_password_reset_email, send_setup_email, _smtp_configured
 from .models import *
 from .utils import clean, escape_like, jsonable, normalize_icris, normalize_name
 
@@ -49,6 +49,10 @@ BILLABLE_PAY_TERMS = ('PP', 'FC', 'FD')
 # Single source of truth. Valid in any raw-SQL block where the shipments table is aliased `s`.
 REVENUE_AMOUNT_SQL = ("CASE WHEN upper(trim(coalesce(s.pay_term,''))) IN ('PP','FC','FD') "
                       "THEN coalesce(s.bill_amount, s.declared_value, 0) ELSE 0 END")
+# Rows the export dashboards count (AWBs, packages, weight, revenue, active customers). Export
+# targets and the OPS daily report are export-only, so import manifests are reported separately
+# (executive_dashboard's import_summary). Manual/Excel rows carry no direction and count as export.
+EXPORT_SQL = "coalesce(s.crm_manifest_direction,'export') = 'export'"
 # A blank or invalid-format ICRIS is expected to self-resolve once accounts/billing bills
 # the shipment and a later CRM sync fills in the real ICRIS — that's a normal lag, not a
 # defect. Past this many days without resolving, it isn't self-resolving anymore; it's
@@ -234,7 +238,8 @@ def auth_forgot_password(body: ForgotPasswordIn, db: Session = Depends(get_db)):
         link = issue_setup_link(user)
         log_activity(db, 'user', user.id, 'password_reset_requested', f'{user.email} requested a password reset link', source='self')
         commit(db)
-        send_password_reset_email(user.email, link)
+        send_password_reset_email(user.email, link, db=db, user=user)
+        commit(db)  # persists the sent/failed row the Users panel reads
     return {'status': 'ok'}
 
 @app.post('/api/v1/auth/set-password', response_model=AuthUserOut)
@@ -296,10 +301,24 @@ def is_locked(u:User)->bool:
     locked_until=u.locked_until if u.locked_until.tzinfo else u.locked_until.replace(tzinfo=timezone.utc)
     return locked_until>datetime.now(timezone.utc)
 
-def serialize_admin_user(u:User,setup_link:str|None=None)->dict:
-    d={'id':str(u.id),'email':u.email,'display_name':u.display_name,'role':u.role,'ae_code':u.ae_code,'is_active':u.is_active,'has_password':bool(u.password_hash),'must_change_password':u.must_change_password,'email_alerts_enabled':u.email_alerts_enabled,'last_login_at':u.last_login_at,'is_locked':is_locked(u),'pending_approval':u.pending_approval,'created_at':u.created_at,'updated_at':u.updated_at}
+def serialize_admin_user(u:User,setup_link:str|None=None,emails:dict|None=None)->dict:
+    d={'id':str(u.id),'email':u.email,'display_name':u.display_name,'role':u.role,'ae_code':u.ae_code,'is_active':u.is_active,'has_password':bool(u.password_hash),'must_change_password':u.must_change_password,'email_alerts_enabled':u.email_alerts_enabled,'last_login_at':u.last_login_at,'is_locked':is_locked(u),'pending_approval':u.pending_approval,'created_at':u.created_at,'updated_at':u.updated_at,
+       'setup_link_expires_at':u.setup_token_expires_at,'emails':emails or {}}
     if setup_link:d['setup_link']=setup_link
     return d
+
+def latest_emails_by_user(db:Session,user_ids:list)->dict:
+    """Latest send attempt per (user, kind) from the activity_logs rows email_notifications._record
+    writes: {user_id: {kind: {'status': 'sent'|'failed', 'at': ts, 'error': str|None}}}."""
+    if not user_ids:return {}
+    out:dict={}
+    for r in rows(db,"""
+        SELECT DISTINCT ON (entity_id, metadata_json->>'kind') entity_id, metadata_json->>'kind' AS kind, action, created_at, metadata_json->>'error' AS error
+        FROM activity_logs
+        WHERE entity_type='user' AND action IN ('email_sent','email_failed') AND entity_id = ANY(:ids)
+        ORDER BY entity_id, metadata_json->>'kind', created_at DESC""",{'ids':list(user_ids)}):
+        out.setdefault(str(r['entity_id']),{})[r['kind']]={'status':'sent' if r['action']=='email_sent' else 'failed','at':r['created_at'],'error':r['error']}
+    return out
 
 def issue_setup_link(user:User)->str:
     """Generates a fresh one-time setup token for `user` and returns the full link an
@@ -322,7 +341,8 @@ def admin_list_users(q:str|None=None,role:str|None=None,is_active:bool|None=None
     if pending is not None:stmt=stmt.where(User.pending_approval==pending)
     total=db.scalar(select(func.count()).select_from(stmt.subquery()))
     items=db.scalars(stmt.order_by(User.display_name).limit(limit).offset(offset)).all()
-    return {'items':[serialize_admin_user(u) for u in items],'total':total,'limit':limit,'offset':offset}
+    emails=latest_emails_by_user(db,[u.id for u in items])
+    return {'items':[serialize_admin_user(u,emails=emails.get(str(u.id))) for u in items],'total':total,'limit':limit,'offset':offset,'smtp_configured':_smtp_configured()}
 
 def validate_ae_code(db,role,ae_code):
     """'ae' role must point at a real, known AE code — otherwise the account is
@@ -385,6 +405,19 @@ def admin_issue_setup_link(user_id:uuid.UUID,db:Session=Depends(get_db),admin:Us
     link=issue_setup_link(u)
     log_activity(db,'user',u.id,'setup_link_issued',f'{admin.email} issued a new setup link for {u.email}')
     commit(db);return {'setup_link':link}
+
+@app.post('/api/v1/admin/users/{user_id}/send-setup-email')
+def admin_send_setup_email(user_id:uuid.UUID,db:Session=Depends(get_db),admin:User=Depends(require_role('super_admin'))):
+    """Issues a fresh setup link and emails it to the user. The link is returned too, so the
+    admin can still hand it over by hand when the email fails or SMTP isn't configured."""
+    u=one(db,User,user_id)
+    if not u.is_active or u.pending_approval:raise HTTPException(422,'Activate or approve this account before sending a setup email')
+    link=issue_setup_link(u)
+    log_activity(db,'user',u.id,'setup_link_issued',f'{admin.email} emailed a new setup link to {u.email}')
+    commit(db)  # the link must be valid before it can arrive in an inbox
+    sent=send_setup_email(u,link,db)
+    commit(db)
+    return {'sent':sent,'smtp_configured':_smtp_configured(),'setup_link':link}
 
 @app.patch('/api/v1/admin/users/{user_id}')
 def admin_update_user(user_id:uuid.UUID,body:UserPatch,db:Session=Depends(get_db),admin:User=Depends(require_role('super_admin'))):
@@ -1637,13 +1670,15 @@ def ae_targets_sum_for_range(db:Session,c_start:date,c_end:date):
     return {'pcs_exp':total('piece_target'),'vol_exp':total('weight_target'),'rev_exp':total('revenue_target'),
             'pcs_imp':total('piece_target_import'),'vol_imp':total('weight_target_import'),'rev_imp':total('revenue_target_import')}
 
-def _ae_targets_period_snapshot(db:Session,c_start:date,c_end:date,actual_pcs,actual_weight,actual_rev):
+def _ae_targets_period_snapshot(db:Session,c_start:date,c_end:date,actual_pcs,actual_weight,actual_rev,imports=None):
     target=ae_targets_sum_for_range(db,c_start,c_end)
     if not target:return None
     period='yearly' if c_start==date(c_start.year,1,1) and c_end==date(c_start.year,12,31) \
         else 'monthly' if (c_start.year,c_start.month)==(c_end.year,c_end.month) else 'custom'
+    imports=imports or {}
     return {'period':period,'fetched_at':None,
-            'actual':{'pcs_exp':actual_pcs,'vol_exp':actual_weight,'rev_exp':actual_rev,'pcs_imp':0,'vol_imp':0,'rev_imp':0},
+            'actual':{'pcs_exp':actual_pcs,'vol_exp':actual_weight,'rev_exp':actual_rev,
+                      'pcs_imp':imports.get('pieces',0),'vol_imp':imports.get('weight',0),'rev_imp':imports.get('revenue',0)},
             'target':target}
 
 def get_timeframe_bounds(tf:str,d_from:date|None=None,d_to:date|None=None,y_from:int|None=None,y_to:int|None=None,compare_mode:str='pop'):
@@ -1780,6 +1815,7 @@ def top_customers(
         FROM shipments s
         JOIN companies c ON c.id = s.company_id
         WHERE s.company_id IS NOT NULL AND s.shipment_date IS NOT NULL AND s.shipment_date >= :start AND s.shipment_date <= :end
+        AND {EXPORT_SQL}
         {ae_filter_sql}
         GROUP BY 1,2,3,4
     """
@@ -1882,6 +1918,7 @@ def ae_performance(
         FROM shipments s
         LEFT JOIN companies c ON c.id = s.company_id
         WHERE s.shipment_date IS NOT NULL AND s.shipment_date >= :start AND s.shipment_date <= :end
+        AND {EXPORT_SQL}
         {where_extra}
         GROUP BY 1,2,3,4,5
     """
@@ -2222,10 +2259,10 @@ def executive_dashboard(
                coalesce(s.bill_type, 'Not supplied') bill_type, coalesce(s.import_country, 'Unknown') import_country
         FROM shipments s
         LEFT JOIN companies c ON c.id=s.company_id
-        WHERE (:is_all = true) OR (
+        WHERE {EXPORT_SQL} AND ((:is_all = true) OR (
             (s.shipment_date IS NOT NULL AND s.shipment_date >= :c_start AND s.shipment_date <= :c_end) OR
             (s.shipment_date IS NULL AND s.created_at >= :c_start_dt AND s.created_at <= :c_end_dt)
-        )
+        ))
     """
     cur_rows=rows(db,cur_sql,{'is_all':is_all_time,'c_start':c_start,'c_end':c_end,'c_start_dt':_datetime.combine(c_start,_datetime.min.time()),'c_end_dt':_datetime.combine(c_end,_datetime.max.time())})
 
@@ -2273,7 +2310,7 @@ def executive_dashboard(
                coalesce(s.import_country, 'Unknown') import_country
         FROM shipments s
         LEFT JOIN companies c ON c.id=s.company_id
-        WHERE (:is_all = false) AND (
+        WHERE {EXPORT_SQL} AND (:is_all = false) AND (
             (s.shipment_date IS NOT NULL AND s.shipment_date >= :p_start AND s.shipment_date <= :p_end) OR
             (s.shipment_date IS NULL AND s.created_at >= :p_start_dt AND s.created_at <= :p_end_dt)
         )
@@ -2629,12 +2666,37 @@ def executive_dashboard(
         WHERE (:is_all = true) OR (manifest_date >= :c_start AND manifest_date <= :c_end)
     """, {'is_all': is_all_time, 'c_start': c_start, 'c_end': c_end})
     fuel_surcharge=round(mawb_fuel[0]['fuel_surcharge'] if mawb_fuel else 0.0, 2)
+    # Latest export manifest synced at all -- not just the latest with revenue, which hid a synced
+    # day still awaiting bill amounts (Nov 30 counted in the cards while the label said Nov 29).
+    # FC is billed at destination and NON_REV/RTS are never billed, so their $0 is final.
     last_sync_row=rows(db,f"""
-        SELECT max(m.manifest_date) AS latest_manifest_date
-        FROM master_air_waybills m
-        WHERE EXISTS (SELECT 1 FROM shipments s WHERE s.mawb_id = m.id AND coalesce({REVENUE_AMOUNT_SQL},0) > 0)
+        SELECT m.manifest_date AS latest_manifest_date,
+               count(*) FILTER (WHERE coalesce({REVENUE_AMOUNT_SQL},0) = 0
+                                AND upper(trim(coalesce(s.pay_term,''))) IN ('PP','FD'))::int AS awaiting_billing
+        FROM master_air_waybills m JOIN shipments s ON s.mawb_id = m.id
+        WHERE m.manifest_date = (SELECT max(m2.manifest_date) FROM master_air_waybills m2
+                                 WHERE coalesce(m2.manifest_direction,'export') = 'export'
+                                   AND EXISTS (SELECT 1 FROM shipments s2 WHERE s2.mawb_id = m2.id))
+          AND coalesce(m.manifest_direction,'export') = 'export'
+        GROUP BY 1
     """)
     latest_manifest_date=last_sync_row[0]['latest_manifest_date'] if last_sync_row else None
+    latest_manifest_awaiting_billing=last_sync_row[0]['awaiting_billing'] if last_sync_row else 0
+
+    # Import manifests, kept out of every export card above and reported on their own against the
+    # import targets. Scoped by AE like the export rows (an AE-role caller must only see their book).
+    import_row=rows(db,f"""
+        SELECT count(*)::int shipments, coalesce(sum(coalesce(s.pieces,1)),0)::int pieces,
+               coalesce(sum(coalesce(s.shipment_weight,s.actual_weight,0)),0)::float weight,
+               coalesce(sum({REVENUE_AMOUNT_SQL}),0)::float revenue
+        FROM shipments s LEFT JOIN companies c ON c.id = s.company_id
+        WHERE s.crm_manifest_direction = 'import'
+          AND ((:is_all = true) OR (s.shipment_date >= :c_start AND s.shipment_date <= :c_end))
+          AND (CAST(:aes AS text[]) IS NULL OR lower(coalesce(nullif(c.assigned_ae_code,''), nullif(s.ae_code,''), 'UNASSIGNED')) = ANY(CAST(:aes AS text[])))
+    """,{'is_all':is_all_time,'c_start':c_start,'c_end':c_end,
+         'aes':[a.strip().lower() for a in ae_code.split(',') if a.strip()] if ae_code else None})[0]
+    import_summary={'shipments':import_row['shipments'],'pieces':import_row['pieces'],
+                    'weight':round(import_row['weight'],2),'revenue':round(import_row['revenue'],2)}
 
     sp_manifest_report={
         'report_title': 'SP Export Manifest Report',
@@ -2701,6 +2763,8 @@ def executive_dashboard(
         'timeframe': timeframe,
         'bounds': {'c_start': str(c_start), 'c_end': str(c_end), 'p_start': str(p_start), 'p_end': str(p_end)},
         'latest_manifest_date': latest_manifest_date.isoformat() if latest_manifest_date else None,
+        'latest_manifest_awaiting_billing': latest_manifest_awaiting_billing,
+        'import_summary': import_summary,
         'sp_manifest_report': sp_manifest_report,
         'ae_performance': ae_performance,
         'kpi_cards': {
@@ -2762,7 +2826,7 @@ def executive_dashboard(
             'biggest_decline': biggest_decline_comp,
             'summary_narrative': exec_summary_text
         },
-        'crm_targets': crm_targets or _ae_targets_period_snapshot(db,c_start,c_end,total_packages_period,cur_total_weight,cur_total_rev)
+        'crm_targets': crm_targets or _ae_targets_period_snapshot(db,c_start,c_end,total_packages_period,cur_total_weight,cur_total_rev,import_summary)
     }
 
 @app.get('/api/v1/companies/{company_id}/analytics')
@@ -2920,6 +2984,24 @@ def describe_crm_schedule(cron:str)->str:
         return cron
 
 # Read-only legacy CRM synchronization queue. Credentials and cookies are never serialized.
+def sync_health(enabled,heartbeat_at,last_success_at,last_run_status,current,stale_hours):
+    """What the UI's status lights report. Pure, so it can be tested without a CRM."""
+    if not enabled:return {'state':'off','problems':[]}
+    problems=[]
+    # 15 min: the worker beats every idle poll but can be busy for minutes inside one sync.
+    if not heartbeat_at or current-heartbeat_at>timedelta(minutes=15):problems.append('Sync worker is not responding')
+    if not last_success_at or current-last_success_at>timedelta(hours=stale_hours):problems.append(f'No successful sync in {stale_hours} hours')
+    if last_run_status in ('failed','completed_with_errors'):problems.append('Last sync run had errors')
+    return {'state':'degraded' if problems else 'ok','problems':problems}
+def current_sync_health(db):
+    worker=db.scalar(select(CrmSyncState).where(CrmSyncState.entity_type=='worker'))
+    manifest=db.scalar(select(CrmSyncState).where(CrmSyncState.entity_type=='manifest'))
+    beat=(worker.cursor_json or {}).get('heartbeat_at') if worker else None
+    last_status=db.scalar(select(CrmSyncRun.status).where(CrmSyncRun.completed_at.is_not(None),CrmSyncRun.dry_run.is_(False),CrmSyncRun.status!='cancelled').order_by(CrmSyncRun.completed_at.desc()).limit(1))
+    return sync_health(settings.crm_scraper_enabled,datetime.fromisoformat(beat) if beat else None,manifest.last_successful_sync_at if manifest else None,last_status,datetime.now(timezone.utc),settings.crm_schedule_stale_hours)
+@app.get('/api/v1/system-health')
+def system_health(db:Session=Depends(get_db),_user:User=Depends(get_current_user)):
+    return current_sync_health(db)
 @app.get('/api/v1/crm-sync/status')
 def crm_status(db:Session=Depends(get_db),_role:User=Depends(require_role('super_admin'))):
     state=db.scalar(select(CrmSyncState).where(CrmSyncState.entity_type=='manifest'))
@@ -2950,7 +3032,7 @@ def crm_status(db:Session=Depends(get_db),_role:User=Depends(require_role('super
         if d not in active_by_direction:
             active_by_direction[d]={'backfill_id':str(ab.id),'status':ab.status,'direction':d,'chunk_progress':f'{ab.completed_chunks}/{ab.total_chunks}','manifests_discovered':ab.total_manifests_discovered}
     sched_desc = describe_crm_schedule(settings.crm_schedule_cron) if settings.crm_schedule_enabled and settings.crm_schedule_cron else "manual"
-    return {'enabled':settings.crm_scraper_enabled,'ready':ready,'message':message,'configuration':checks,'safe_causes':causes,'base_url_configured':checks['base URL'],'login_url_configured':checks['login URL'],'credentials_configured':checks['credentials'],'export_list_configured':checks['Export manifest list URL'],'import_list_configured':import_preview_available,'import_preview_available':import_preview_available,'import_live_enabled':True,'export_live_enabled':True,'worker_running':bool(worker_data),'http_connector_available':True,'worker':worker_data,'last_successful_sync_at':state.last_successful_sync_at if state else None,'customer_master_ready':customer_master_ready(db),'earliest_dates':earliest,'watermarks':watermarks,'schedule_enabled':settings.crm_schedule_enabled,'schedule_cron':settings.crm_schedule_cron,'incremental_schedule':sched_desc,'active_sync_by_direction':active_by_direction}
+    return {'health':current_sync_health(db),'enabled':settings.crm_scraper_enabled,'ready':ready,'message':message,'configuration':checks,'safe_causes':causes,'base_url_configured':checks['base URL'],'login_url_configured':checks['login URL'],'credentials_configured':checks['credentials'],'export_list_configured':checks['Export manifest list URL'],'import_list_configured':import_preview_available,'import_preview_available':import_preview_available,'import_live_enabled':True,'export_live_enabled':True,'worker_running':bool(worker_data),'http_connector_available':True,'worker':worker_data,'last_successful_sync_at':state.last_successful_sync_at if state else None,'customer_master_ready':customer_master_ready(db),'earliest_dates':earliest,'watermarks':watermarks,'schedule_enabled':settings.crm_schedule_enabled,'schedule_cron':settings.crm_schedule_cron,'incremental_schedule':sched_desc,'active_sync_by_direction':active_by_direction}
 def crm_progress(db,run_id):
     counts={status:count for status,count in db.execute(select(CrmSyncItem.status,func.count()).where(CrmSyncItem.run_id==run_id).group_by(CrmSyncItem.status))}
     processing=sum(counts.get(x,0) for x in ('claimed','fetching','parsing','validating','importing'))
@@ -3818,13 +3900,13 @@ def send_tier_alert_emails_endpoint(db:Session=Depends(get_db),user=Depends(requ
     for 'send it right now' outside the schedule. Returns a summary even when sending is
     disabled (tier_alert_email_enabled=False or no RESEND_API_KEY configured) so an admin
     can see what's pending without needing Resend configured yet."""
-    return send_tier_alert_digests(db)
+    result=send_tier_alert_digests(db);commit(db);return result
 
 @app.post('/api/v1/admin/weekly-report/send')
 def send_weekly_report_endpoint(db:Session=Depends(get_db),_role:User=Depends(require_role('super_admin'))):
     """Manual trigger for the weekly report email that otherwise fires on Monday 10 AM NPT.
     Returns a summary dict even when disabled, so you can test without SMTP configured."""
-    return send_weekly_report(db)
+    result=send_weekly_report(db);commit(db);return result
 
 @app.post('/api/v1/admin/backup')
 def trigger_admin_backup(db:Session=Depends(get_db),_role:User=Depends(require_role('super_admin'))):
@@ -4458,6 +4540,7 @@ def _fmt_date(d) -> str:
     return d.strftime('%b %-d')
 
 
+ALERT_BACKLOG_DAYS = 30
 def compute_alerts(db: Session, ae_scope: str | None):
     """Shared by GET /analytics/alerts (the full Alerts page) and the notification bell's
     key-insights feed. `id` is a deterministic hash of the alert's identity, not a random
@@ -4470,7 +4553,7 @@ def compute_alerts(db: Session, ae_scope: str | None):
 
     today = date.today()
 
-    def add_alert(cat, type_, severity, title, desc, ent_type, ent_id=None, ent_name=None, metric=None, ae_code=None, occurred_at=None, hash_key=None):
+    def add_alert(cat, type_, severity, title, desc, ent_type, ent_id=None, ent_name=None, metric=None, ae_code=None, occurred_at=None, hash_key=None, age_days=None):
         # hash_key lets a caller disambiguate alerts whose displayed entity_id is shared
         # (e.g. several DataQualityIssue rows against the same company_id) without changing
         # what's shown/linked to on the alert itself.
@@ -4483,6 +4566,9 @@ def compute_alerts(db: Session, ae_scope: str | None):
             # 'date' above is always today, which is useless for "what's new" sorting.
             # Falls back to today for alert types with no real originating date to point to.
             'occurred_at': str(occurred_at) if occurred_at else str(today),
+            # age_days = how long the alert's condition has held. Old ones are backlog: still
+            # listed on the Alerts page, but kept out of the badge and the bell.
+            'is_backlog': age_days is not None and age_days > ALERT_BACKLOG_DAYS,
         })
 
     # 1. CUSTOMER ALERTS
@@ -4506,11 +4592,11 @@ def compute_alerts(db: Session, ae_scope: str | None):
 
         # Dormant Customers
         if days_since > 180:
-            add_alert('Customer', 'Dormant (180+ days)', 'high', f"Dormant 180+ Days: {c.company_name}", f"No activity for {days_since} days.", 'company', str(c.id), c.company_name, days_since, c.assigned_ae_code, occurred_at=c.last_shipment)
+            add_alert('Customer', 'Dormant (180+ days)', 'high', f"Dormant 180+ Days: {c.company_name}", f"No activity for {days_since} days.", 'company', str(c.id), c.company_name, days_since, c.assigned_ae_code, occurred_at=c.last_shipment, age_days=days_since - 180)
         elif days_since > 90:
-            add_alert('Customer', 'Dormant (90+ days)', 'medium', f"Dormant 90+ Days: {c.company_name}", f"No activity for {days_since} days.", 'company', str(c.id), c.company_name, days_since, c.assigned_ae_code, occurred_at=c.last_shipment)
+            add_alert('Customer', 'Dormant (90+ days)', 'medium', f"Dormant 90+ Days: {c.company_name}", f"No activity for {days_since} days.", 'company', str(c.id), c.company_name, days_since, c.assigned_ae_code, occurred_at=c.last_shipment, age_days=days_since - 90)
         elif days_since > 30:
-            add_alert('Customer', 'Dormant (30+ days)', 'low', f"Dormant 30+ Days: {c.company_name}", f"No activity for {days_since} days.", 'company', str(c.id), c.company_name, days_since, c.assigned_ae_code, occurred_at=c.last_shipment)
+            add_alert('Customer', 'Dormant (30+ days)', 'low', f"Dormant 30+ Days: {c.company_name}", f"No activity for {days_since} days.", 'company', str(c.id), c.company_name, days_since, c.assigned_ae_code, occurred_at=c.last_shipment, age_days=days_since - 30)
 
     # Tier Shipping Gap — Key Account / Reseller get a 7-day SLA, Large Account 15 days,
     # SME / Small Customer 30 days (docs/customer-segmentation-rules.md). Accounts silent
@@ -4521,7 +4607,7 @@ def compute_alerts(db: Session, ae_scope: str | None):
                   f"{b['customer_type']} is {b['days_overdue']}d overdue: {b['company_name']}",
                   f"{b['customer_type']} accounts are expected to ship at least every {b['sla_days']} days — this one is {b['days_overdue']} days overdue ({b['days_since']} days since its last shipment).",
                   'company', b['company_id'], b['company_name'], b['days_overdue'], b['assigned_ae_code'],
-                  occurred_at=today - timedelta(days=b['days_since']))
+                  occurred_at=today - timedelta(days=b['days_since']), age_days=b['days_overdue'])
 
     # REVENUE GAINER/DECLINER — month-to-date vs the *same number of days* into last month,
     # not vs last month's full total. Comparing 4 days of this month against all 30-31 days
@@ -4609,7 +4695,7 @@ def compute_alerts(db: Session, ae_scope: str | None):
         days_overdue = (today - p.expected_date).days
         severity = 'high' if days_overdue > 14 else ('medium' if days_overdue > 3 else 'low')
         revenue_note = f", ${float(p.revenue_usd):,.0f} at risk" if p.revenue_usd else ''
-        add_alert('Pipeline', 'Needs Follow-up', severity, f"Needs Follow-up: {p.company_name}", f"Expected {_fmt_date(p.expected_date)} — {days_overdue} day{'s' if days_overdue != 1 else ''} overdue{revenue_note}. AE: {p.ae_code or 'unassigned'}.", 'pipeline', str(p.id), p.company_name, days_overdue, p.ae_code, occurred_at=p.expected_date)
+        add_alert('Pipeline', 'Needs Follow-up', severity, f"Needs Follow-up: {p.company_name}", f"Expected {_fmt_date(p.expected_date)} — {days_overdue} day{'s' if days_overdue != 1 else ''} overdue{revenue_note}. AE: {p.ae_code or 'unassigned'}.", 'pipeline', str(p.id), p.company_name, days_overdue, p.ae_code, occurred_at=p.expected_date, age_days=days_overdue)
 
     # Lost: Win/Loss came back from the CRM as a loss. Flagged regardless of Expected Date so
     # a loss recorded early doesn't quietly sit unnoticed until the row eventually ages out.
@@ -4617,7 +4703,7 @@ def compute_alerts(db: Session, ae_scope: str | None):
     for p in lost_pipeline:
         revenue_note = f" — ${float(p.revenue_usd):,.0f}" if p.revenue_usd else ''
         severity = 'high' if (p.revenue_usd or 0) > 1000 else 'medium'
-        add_alert('Pipeline', 'Lost Deal', severity, f"Lost: {p.company_name}{revenue_note}", f"Marked loss in CRM (expected {_fmt_date(p.expected_date)}). AE: {p.ae_code or 'unassigned'}.", 'pipeline', str(p.id), p.company_name, float(p.revenue_usd) if p.revenue_usd else None, p.ae_code, occurred_at=p.expected_date)
+        add_alert('Pipeline', 'Lost Deal', severity, f"Lost: {p.company_name}{revenue_note}", f"Marked loss in CRM (expected {_fmt_date(p.expected_date)}). AE: {p.ae_code or 'unassigned'}.", 'pipeline', str(p.id), p.company_name, float(p.revenue_usd) if p.revenue_usd else None, p.ae_code, occurred_at=p.expected_date, age_days=(today - p.expected_date).days if p.expected_date else None)
 
     # Date Pushed (No Follow-up): an overdue, unresolved deal reappeared on a later sync with
     # its Expected Date moved out and still no Win/Loss — the date got pushed instead of the
@@ -4695,7 +4781,7 @@ def key_insights(category: str | None = None, db: Session = Depends(get_db), use
     aren't yet in this user's seen_alert_ids. `category` optionally narrows to one of the
     values in the returned `categories` list (Customer/Pipeline/AE/Operations). Dismissed/
     snoozed-active items are excluded entirely."""
-    all_high = [a for a in compute_alerts(db, ae_scope) if a['severity'] == 'high']
+    all_high = [a for a in compute_alerts(db, ae_scope) if a['severity'] == 'high' and not a['is_backlog']]
     categories = sorted({a['category'] for a in all_high})
 
     state = _get_or_create_notification_state(db, user)
@@ -4727,7 +4813,7 @@ def mark_notifications_seen(body: MarkSeenIn, db: Session = Depends(get_db), use
 def mark_all_notifications_seen(db: Session = Depends(get_db), user: User = Depends(get_current_user), ae_scope: str | None = Depends(get_ae_scope)):
     """Marks every current high-severity insight in this user's own scope as seen — not
     just whatever page of items the client happened to have fetched."""
-    all_ids = [a['id'] for a in compute_alerts(db, ae_scope) if a['severity'] == 'high']
+    all_ids = [a['id'] for a in compute_alerts(db, ae_scope) if a['severity'] == 'high' and not a['is_backlog']]
     state = _get_or_create_notification_state(db, user)
     state.seen_alert_ids = list(set(state.seen_alert_ids) | set(all_ids))
     commit(db)

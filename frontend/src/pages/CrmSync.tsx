@@ -16,10 +16,10 @@ function fmtDate(d?: string | null) {
 
 function StatusPill({ status }: { status: string }) {
   const s = (status || '').toLowerCase();
-  if (s === 'running') return <span className="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-400 border border-blue-500/30 text-[10px] font-bold uppercase tracking-wider">RUNNING</span>;
-  if (s === 'completed') return <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[10px] font-bold uppercase tracking-wider">COMPLETED</span>;
-  if (s === 'failed') return <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-400 border border-rose-500/30 text-[10px] font-bold uppercase tracking-wider">FAILED</span>;
-  return <span className="px-1.5 py-0.5 rounded bg-slate-500/20 text-slate-400 border border-slate-500/30 text-[10px] font-bold uppercase tracking-wider">{s}</span>;
+  if (s === 'running') return <span className="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-400 border border-blue-500/30 text-[11px] font-bold uppercase tracking-wider">RUNNING</span>;
+  if (s === 'completed') return <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[11px] font-bold uppercase tracking-wider">COMPLETED</span>;
+  if (s === 'failed') return <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-400 border border-rose-500/30 text-[11px] font-bold uppercase tracking-wider">FAILED</span>;
+  return <span className="px-1.5 py-0.5 rounded bg-slate-500/20 text-slate-400 border border-slate-500/30 text-[11px] font-bold uppercase tracking-wider">{s}</span>;
 }
 
 export default function CrmSync() {
@@ -78,7 +78,7 @@ export default function CrmSync() {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-xl font-bold text-zinc-100 uppercase tracking-widest">CRM Synchronization Hub</h1>
-              <span className="px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-400 text-[9px] font-bold uppercase tracking-wider">Advanced</span>
+              <span className="px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-400 text-[11px] font-bold uppercase tracking-wider">Advanced</span>
             </div>
             <p className="text-[11px] text-zinc-500 mt-0.5">
               Engineering console for the background CRM sync worker — most day-to-day data fixes belong on Matching Review or Data Quality instead.
@@ -99,39 +99,39 @@ export default function CrmSync() {
         {/* KPI Panel */}
         <div className="grid grid-cols-6 gap-px bg-zinc-800 border border-zinc-800 rounded">
           <div className="bg-zinc-950 p-4">
-            <div className="text-[10px] text-zinc-500 uppercase font-bold tracking-wider mb-1">Worker Status</div>
+            <div className="text-[11px] text-zinc-500 uppercase font-bold tracking-wider mb-1">Worker Status</div>
             <div className={`text-lg font-mono font-bold ${isRunning ? 'text-teal-400' : 'text-zinc-300'}`}>
               {isRunning ? 'RUNNING' : 'IDLE'}
             </div>
           </div>
           <div className="bg-zinc-950 p-4">
-            <div className="text-[10px] text-zinc-500 uppercase font-bold tracking-wider mb-1">Last Sync</div>
+            <div className="text-[11px] text-zinc-500 uppercase font-bold tracking-wider mb-1">Last Sync</div>
             <div className="text-sm font-mono font-medium text-zinc-300 mt-1.5 truncate">
               {fmtDate(statusData?.last_successful_sync_at)}
             </div>
           </div>
           <div className="bg-zinc-950 p-4">
-            <div className="text-[10px] text-zinc-500 uppercase font-bold tracking-wider mb-1">Queue</div>
+            <div className="text-[11px] text-zinc-500 uppercase font-bold tracking-wider mb-1">Queue</div>
             <div className="text-lg font-mono font-bold text-zinc-300">
               {statusData?.worker?.queue_depth || 0} <span className="text-xs text-zinc-600 font-sans">items</span>
             </div>
           </div>
           <div className="bg-zinc-950 p-4">
-            <div className="text-[10px] text-zinc-500 uppercase font-bold tracking-wider mb-1">Pipeline Health</div>
-            <div className="text-lg font-mono font-bold text-emerald-400">
-              {statusData?.ready ? '100%' : 'DEGRADED'}
+            <div className="text-[11px] text-zinc-500 uppercase font-bold tracking-wider mb-1">Sync Health</div>
+            <div className={`text-lg font-mono font-bold ${statusData?.health?.state === 'ok' ? 'text-emerald-400' : 'text-amber-400'}`}>
+              {statusData?.health?.state?.toUpperCase() ?? 'UNKNOWN'}
             </div>
           </div>
           <div className="bg-zinc-950 p-4">
-            <div className="text-[10px] text-zinc-500 uppercase font-bold tracking-wider mb-1">Records Today</div>
+            <div className="text-[11px] text-zinc-500 uppercase font-bold tracking-wider mb-1">Records Today</div>
             <div className="text-lg font-mono font-bold text-zinc-300">
               {((runsData[0]?.shipments_created || 0) + (runsData[0]?.shipments_updated || 0)) || 0} <span className="text-xs text-zinc-600 font-sans">synced</span>
             </div>
           </div>
           <div className="bg-zinc-950 p-4">
-            <div className="text-[10px] text-zinc-500 uppercase font-bold tracking-wider mb-1">Failed</div>
+            <div className="text-[11px] text-zinc-500 uppercase font-bold tracking-wider mb-1">Failed</div>
             <div className="text-lg font-mono font-bold text-rose-400">
-              {runsData[0]?.failed_count || 0} <span className="text-xs text-rose-900 font-sans">errors</span>
+              {runsData[0]?.failed_count || 0} <span className="text-xs text-rose-400 font-sans">errors</span>
             </div>
           </div>
         </div>
@@ -196,7 +196,7 @@ export default function CrmSync() {
             <div className="border border-zinc-800 rounded overflow-hidden flex flex-col bg-zinc-950">
               <div className="px-4 py-2 bg-zinc-900 border-b border-zinc-800 flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">Live Worker Timeline</span>
-                <span className="text-[10px] text-zinc-600 font-mono">tail -f /var/log/crm_worker.log</span>
+                <span className="text-[11px] text-zinc-600 font-mono">tail -f /var/log/crm_worker.log</span>
               </div>
               <div className="p-4 font-mono text-xs space-y-2 h-[200px] overflow-y-auto">
                 {timeline.length > 0 ? timeline.map((t, i) => (
@@ -252,7 +252,7 @@ export default function CrmSync() {
             {/* Recent Errors */}
             <div className="border border-zinc-800 rounded overflow-hidden bg-zinc-950">
               <div className="px-4 py-2 bg-zinc-900 border-b border-zinc-800 flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-rose-400/80">Recent Errors</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-rose-400">Recent Errors</span>
               </div>
               <table className="w-full text-left text-xs">
                 <thead className="bg-zinc-900/50 border-b border-zinc-800 text-zinc-500">
@@ -304,9 +304,9 @@ export default function CrmSync() {
                   </span>
                 </div>
                 <div className="pt-3 mt-3 border-t border-zinc-800/50">
-                  <div className="text-[10px] text-zinc-500 uppercase tracking-wider mb-2">Diagnostic Mode</div>
-                  <div className="text-xs font-mono text-emerald-500 bg-emerald-500/10 p-2 rounded border border-emerald-500/20">
-                    ALL SYSTEMS NOMINAL
+                  <div className="text-[11px] text-zinc-500 uppercase tracking-wider mb-2">Diagnostic Mode</div>
+                  <div role="status" className={`text-xs font-mono p-2 rounded border ${statusData?.health?.state === 'ok' ? 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20' : 'text-amber-400 bg-amber-500/10 border-amber-500/20'}`}>
+                    {statusData?.health?.state === 'ok' ? 'No problems detected' : statusData?.health?.problems?.join(' · ') || (statusData?.health?.state === 'off' ? 'CRM sync is turned off' : 'Status unknown')}
                   </div>
                 </div>
               </div>
@@ -326,9 +326,9 @@ export default function CrmSync() {
                         <td className="px-4 py-2 text-zinc-500 font-mono">{key}</td>
                         <td className="px-4 py-2 text-right">
                           {isSet ? (
-                            <span className="inline-flex items-center gap-1 text-[10px] text-teal-500 font-bold uppercase"><CheckCircle2 size={10} /> Valid</span>
+                            <span className="inline-flex items-center gap-1 text-[11px] text-teal-500 font-bold uppercase"><CheckCircle2 size={10} /> Valid</span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-[10px] text-rose-500 font-bold uppercase"><AlertTriangle size={10} /> Missing</span>
+                            <span className="inline-flex items-center gap-1 text-[11px] text-rose-500 font-bold uppercase"><AlertTriangle size={10} /> Missing</span>
                           )}
                         </td>
                       </tr>

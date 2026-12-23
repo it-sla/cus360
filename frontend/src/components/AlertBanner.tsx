@@ -53,7 +53,7 @@ export function AlertBanner({ type, message, count, className }: AlertBannerProp
       <Icon size={14} strokeWidth={2.5} />
       <span>{message}</span>
       {count !== undefined && (
-        <span className={cn("ml-1 px-1.5 py-0.5 rounded-full bg-white/50 text-[10px]")}>
+        <span className={cn("ml-1 px-1.5 py-0.5 rounded-full bg-white/50 text-[11px]")}>
           {count}
         </span>
       )}

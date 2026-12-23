@@ -11,6 +11,7 @@ import {
   Calendar, Users, Building2, Activity,
   ArrowUpRight, ArrowDownRight, RefreshCw, X, Search,
 } from 'lucide-react';
+import { activatable } from '@/lib/activatable';
 
 /* ── date range control ─────────────────────────────────────────────── */
 
@@ -98,7 +99,7 @@ function DateRangeControl({ timeframe, dateFrom, dateTo, bounds, onPreset, onCus
       >
         <Calendar size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none" />
         <span className="text-xs font-bold text-zinc-200 leading-tight">{label}</span>
-        {resolved && !isCustom && <span className="text-[9.5px] text-zinc-500 font-semibold leading-tight">{resolved}</span>}
+        {resolved && !isCustom && <span className="text-[11px] text-zinc-500 font-semibold leading-tight">{resolved}</span>}
       </button>
       {isFiltered && (
         <button
@@ -118,7 +119,7 @@ function DateRangeControl({ timeframe, dateFrom, dateTo, bounds, onPreset, onCus
           >
             {DATE_PRESET_GROUPS.map(g => (
               <div key={g.label}>
-                <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-1.5 px-0.5">{g.label}</div>
+                <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 mb-1.5 px-0.5">{g.label}</div>
                 <div className="grid grid-cols-2 gap-1">
                   {g.options.map(o => (
                     <button key={o.value} onClick={() => { onPreset(o.value); setOpen(false); }}
@@ -146,12 +147,12 @@ function DateRangeControl({ timeframe, dateFrom, dateTo, bounds, onPreset, onCus
                 <div className="space-y-2 bg-zinc-950 rounded-lg p-2.5 border border-zinc-800">
                   <div className="flex items-center gap-2">
                     <div className="flex-1">
-                      <label className="block text-[9px] font-bold uppercase text-zinc-500 mb-0.5">From</label>
+                      <label className="block text-[11px] font-bold uppercase text-zinc-500 mb-0.5">From</label>
                       <input type="date" value={draftFrom} max={draftTo || TODAY_ISO} onChange={e => setDraftFrom(e.target.value)}
                         className="w-full h-8 px-2 bg-zinc-900 border border-zinc-800 rounded-md text-xs font-medium text-zinc-200 outline-none focus:border-blue-500" />
                     </div>
                     <div className="flex-1">
-                      <label className="block text-[9px] font-bold uppercase text-zinc-500 mb-0.5">To</label>
+                      <label className="block text-[11px] font-bold uppercase text-zinc-500 mb-0.5">To</label>
                       <input type="date" value={draftTo} min={draftFrom} max={TODAY_ISO} onChange={e => setDraftTo(e.target.value)}
                         className="w-full h-8 px-2 bg-zinc-900 border border-zinc-800 rounded-md text-xs font-medium text-zinc-200 outline-none focus:border-blue-500" />
                     </div>
@@ -180,7 +181,7 @@ const Select = ({ value, onChange, children, icon: Icon }: any) => (
       className={`h-9 ${Icon ? 'pl-8' : 'pl-3'} pr-7 bg-zinc-900 border border-zinc-800 rounded-lg text-xs font-semibold text-zinc-200 outline-none hover:bg-zinc-800 cursor-pointer appearance-none`}>
       {children}
     </select>
-    <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-zinc-500 text-[10px]">▼</div>
+    <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-zinc-500 text-[11px]">▼</div>
   </div>
 );
 
@@ -418,12 +419,12 @@ export default function AEPerformance() {
             { label: 'Active', value: fmtN(totals.active), sub: `≤ ${th?.active_days ?? 30} days`, tone: 'text-emerald-400' },
           ].map((k, i) => (
             <div key={i} className="bg-zinc-900 p-4 rounded-xl border border-zinc-800 overflow-hidden min-w-0">
-              <div className="text-zinc-400 text-[10px] font-bold uppercase tracking-wider mb-1.5 truncate">{k.label}</div>
+              <div className="text-zinc-400 text-[11px] font-bold uppercase tracking-wider mb-1.5 truncate">{k.label}</div>
               <div className="flex items-baseline gap-1.5 flex-wrap">
                 <div className={`text-xl font-black ${k.tone ?? 'text-zinc-50'} truncate max-w-full`}>{k.value}</div>
                 {k.delta !== undefined && <Delta pct={k.delta} />}
               </div>
-              {k.sub && <div className="text-[10px] text-zinc-500 font-semibold mt-1 truncate">{k.sub}</div>}
+              {k.sub && <div className="text-[11px] text-zinc-500 font-semibold mt-1 truncate">{k.sub}</div>}
             </div>
           ))}
         </div>
@@ -475,7 +476,7 @@ export default function AEPerformance() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs whitespace-nowrap">
               <thead className="bg-zinc-950 border-b border-zinc-800 text-zinc-500">
-                <tr className="text-[10px] uppercase tracking-widest font-bold">
+                <tr className="text-[11px] uppercase tracking-widest font-bold">
                   <th className="px-4 py-3">#</th>
                   <th className="px-4 py-3">AE</th>
                   <th className="px-4 py-3 text-right">Revenue</th>
@@ -505,18 +506,18 @@ export default function AEPerformance() {
                   const target = targetByAe[a.ae];
                   const attainment = target && target > 0 ? Math.round((a.revenue / target) * 1000) / 10 : null;
                   return (
-                  <tr key={a.ae} onClick={() => { setSelectedAE(a.ae); setDrillStatus('all'); }}
+                  <tr key={a.ae} {...activatable(() => { setSelectedAE(a.ae); setDrillStatus('all'); })}
                     className={`hover:bg-zinc-800 transition-colors cursor-pointer ${a.ae === 'UNASSIGNED' ? 'bg-amber-500/[0.04]' : ''}`}>
                     <td className="px-4 py-3 text-zinc-600 font-mono">{i + 1}</td>
                     <td className="px-4 py-3 font-bold text-zinc-50">
                       {a.ae}
-                      {a.ae === 'UNASSIGNED' && <span className="ml-2 text-[9px] uppercase font-bold text-amber-400 border border-amber-500/30 rounded px-1 py-0.5">unowned</span>}
+                      {a.ae === 'UNASSIGNED' && <span className="ml-2 text-[11px] uppercase font-bold text-amber-400 border border-amber-500/30 rounded px-1 py-0.5">unowned</span>}
                     </td>
                     <td className="px-4 py-3 text-right font-black text-zinc-100">{fmt$(a.revenue)}</td>
                     <td className="px-4 py-3 text-right text-zinc-400">{target ? fmt$(target) : '—'}</td>
                     <td className="px-4 py-3 text-right">
                       {attainment !== null ? (
-                        <span className={`inline-block px-2 py-0.5 text-[10px] font-bold rounded border ${attainmentTone(attainment)}`}>{attainment}%</span>
+                        <span className={`inline-block px-2 py-0.5 text-[11px] font-bold rounded border ${attainmentTone(attainment)}`}>{attainment}%</span>
                       ) : <span className="text-zinc-600">—</span>}
                     </td>
                     <td className="px-4 py-3 text-right"><Delta pct={a.revenue_growth_pct} /></td>
@@ -569,12 +570,12 @@ export default function AEPerformance() {
                   { k: 'Retained', v: `${drillAE.retained_companies}/${drillAE.prev_companies || 0}` },
                 ].map(x => (
                   <div key={x.k} className="bg-zinc-900 rounded-lg border border-zinc-800 p-2.5">
-                    <div className="text-[9px] font-bold uppercase tracking-wider text-zinc-500 truncate">{x.k}</div>
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 truncate">{x.k}</div>
                     <div className="flex items-baseline gap-1.5">
                       <div className="text-sm font-black text-zinc-100">{x.v}</div>
                       {x.d !== undefined && <Delta pct={x.d} />}
                     </div>
-                    {x.sub && <div className="text-[9px] text-zinc-500 font-semibold mt-0.5 truncate">{x.sub}</div>}
+                    {x.sub && <div className="text-[11px] text-zinc-500 font-semibold mt-0.5 truncate">{x.sub}</div>}
                   </div>
                 ))}
               </div>
@@ -597,7 +598,7 @@ export default function AEPerformance() {
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {Object.entries(drillAE.segments).filter(([, n]) => n > 0).map(([seg, n]) => (
-                  <span key={seg} className="px-2 py-0.5 rounded text-[10px] font-bold bg-zinc-900 border border-zinc-800 text-zinc-400">
+                  <span key={seg} className="px-2 py-0.5 rounded text-[11px] font-bold bg-zinc-900 border border-zinc-800 text-zinc-400">
                     {seg}: <span className="text-zinc-200">{n}</span>
                   </span>
                 ))}
@@ -607,7 +608,7 @@ export default function AEPerformance() {
             <div className="flex-1 overflow-y-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-zinc-950 border-b border-zinc-800 text-zinc-500 sticky top-0">
-                  <tr className="text-[10px] uppercase tracking-widest font-bold">
+                  <tr className="text-[11px] uppercase tracking-widest font-bold">
                     <th className="px-4 py-2.5">Customer</th>
                     <th className="px-3 py-2.5">ICRIS</th>
                     <th className="px-3 py-2.5 text-right">Revenue</th>
@@ -626,8 +627,8 @@ export default function AEPerformance() {
                       className={`transition-colors ${c.company_id ? 'hover:bg-zinc-900 cursor-pointer' : ''}`}>
                       <td className="px-4 py-2.5 font-semibold text-zinc-200 max-w-[220px] truncate" title={c.company_name}>
                         {c.company_name}
-                        {c.is_new && <span className="ml-1.5 text-[9px] font-bold text-blue-400">NEW</span>}
-                        {c.is_reactivated && <span className="ml-1.5 text-[9px] font-bold text-indigo-400">REACTIVATED</span>}
+                        {c.is_new && <span className="ml-1.5 text-[11px] font-bold text-blue-400">NEW</span>}
+                        {c.is_reactivated && <span className="ml-1.5 text-[11px] font-bold text-indigo-400">REACTIVATED</span>}
                       </td>
                       <td className="px-3 py-2.5 font-mono text-zinc-500">{c.icris_number ?? '—'}</td>
                       <td className="px-3 py-2.5 text-right font-bold text-zinc-100">{fmt$(c.revenue)}</td>
@@ -637,7 +638,7 @@ export default function AEPerformance() {
                         {c.days_since_last_shipment != null && <span className="text-zinc-600 ml-1">({c.days_since_last_shipment}d)</span>}
                       </td>
                       <td className="px-3 py-2.5">
-                        <span className={`inline-block px-2 py-0.5 text-[10px] font-bold rounded uppercase border ${STATUS_STYLE[c.status] ?? STATUS_STYLE.Unknown}`}>
+                        <span className={`inline-block px-2 py-0.5 text-[11px] font-bold rounded uppercase border ${STATUS_STYLE[c.status] ?? STATUS_STYLE.Unknown}`}>
                           {c.status}
                         </span>
                       </td>

@@ -120,6 +120,10 @@ export interface DashboardResponse {
   timeframe: string;
   bounds: { c_start: string; c_end: string; p_start: string; p_end: string };
   latest_manifest_date: string | null;
+  // PP/FD AWBs on that manifest whose bill amount hasn't synced yet (FC is billed at destination).
+  latest_manifest_awaiting_billing: number;
+  // Import manifests — excluded from every export card, reported on their own.
+  import_summary: { shipments: number; pieces: number; weight: number; revenue: number };
   sp_manifest_report: {
     total_weight: number;
     total_pieces: number;
@@ -578,6 +582,11 @@ export interface PnlRoute {
   bill_amount: number;
   ups_bill_amount: number;
   profit_loss: number;
+}
+
+export interface SystemHealth {
+  state: 'ok' | 'degraded' | 'off';
+  problems: string[];
 }
 
 export interface MawbDetail extends MawbSummary {
@@ -1322,6 +1331,11 @@ export const api = {
 
   // ── CRM Sync ─────────────────────────────────────────────
 
+  getSystemHealth: async (): Promise<SystemHealth> => {
+    const response = await apiClient.get('/system-health');
+    return response.data;
+  },
+
   getCrmStatus: async (): Promise<any> => {
     const response = await apiClient.get('/crm-sync/status');
     return response.data;
@@ -1529,6 +1543,15 @@ export interface AdminUser {
   created_at: string;
   updated_at: string;
   setup_link?: string;
+  setup_link_expires_at: string | null;
+  // Latest send attempt per email kind ('setup' | 'password_reset' | 'tier_digest' | 'breach_alert' | 'weekly_report').
+  emails: Record<string, EmailSendStatus>;
+}
+
+export interface EmailSendStatus {
+  status: 'sent' | 'failed';
+  at: string;
+  error: string | null;
 }
 
 export interface AdminUserPatch {
@@ -1555,8 +1578,13 @@ export interface BulkCreateUserResult {
 }
 
 export const adminApi = {
-  getUsers: async (params?: { q?: string; role?: string; is_active?: boolean; pending?: boolean; limit?: number; offset?: number }): Promise<{ items: AdminUser[]; total: number; limit: number; offset: number }> => {
+  getUsers: async (params?: { q?: string; role?: string; is_active?: boolean; pending?: boolean; limit?: number; offset?: number }): Promise<{ items: AdminUser[]; total: number; limit: number; offset: number; smtp_configured?: boolean }> => {
     const { data } = await apiClient.get('/admin/users', { params });
+    return data;
+  },
+
+  sendSetupEmail: async (userId: string): Promise<{ sent: boolean; smtp_configured: boolean; setup_link: string }> => {
+    const { data } = await apiClient.post(`/admin/users/${userId}/send-setup-email`);
     return data;
   },
 

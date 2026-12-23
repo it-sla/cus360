@@ -388,7 +388,7 @@ export default function UniversalSearch() {
                                         <h3 className="text-sm font-bold text-zinc-50 truncate">
                                           {item.title}
                                         </h3>
-                                        <span className="px-2 py-0.5 bg-zinc-800 text-zinc-400 text-[10px] font-bold rounded uppercase tracking-wider">
+                                        <span className="px-2 py-0.5 bg-zinc-800 text-zinc-400 text-[11px] font-bold rounded uppercase tracking-wider">
                                           {item.result_type}
                                         </span>
                                       </div>

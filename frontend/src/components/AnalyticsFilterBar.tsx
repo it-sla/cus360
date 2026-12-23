@@ -115,7 +115,7 @@ export function FilterSelect({ value, onChange, options, placeholder, icon: Icon
             )
         )}
       </select>
-      <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 text-[10px]">▼</div>
+      <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 text-[11px]">▼</div>
     </div>
   );
 }
@@ -179,7 +179,7 @@ export function DateRangeControl({ timeframe, dateFrom, dateTo, bounds, onPreset
       >
         <Calendar size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
         <span className="text-xs font-bold text-slate-800 dark:text-slate-200 leading-tight whitespace-nowrap">{label}</span>
-        {resolved && !isCustom && <span className="text-[9.5px] text-slate-400 font-semibold leading-tight whitespace-nowrap">{resolved}</span>}
+        {resolved && !isCustom && <span className="text-[11px] text-slate-400 font-semibold leading-tight whitespace-nowrap">{resolved}</span>}
       </button>
       {isFiltered && (
         <button
@@ -199,7 +199,7 @@ export function DateRangeControl({ timeframe, dateFrom, dateTo, bounds, onPreset
           >
             {TIMEFRAME_GROUPS.map(g => (
               <div key={g.label}>
-                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 px-0.5">{g.label}</div>
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 px-0.5">{g.label}</div>
                 <div className="grid grid-cols-2 gap-1">
                   {g.options.map(o => (
                     <button key={o.value} onClick={() => { onPreset(o.value); setOpen(false); }}
@@ -227,12 +227,12 @@ export function DateRangeControl({ timeframe, dateFrom, dateTo, bounds, onPreset
                 <div className="space-y-2 bg-slate-50 dark:bg-slate-800 rounded-lg p-2.5 border border-slate-200 dark:border-slate-700">
                   <div className="flex items-center gap-2">
                     <div className="flex-1">
-                      <label className="block text-[9px] font-bold uppercase text-slate-400 mb-0.5">From</label>
+                      <label className="block text-[11px] font-bold uppercase text-slate-400 mb-0.5">From</label>
                       <input type="date" value={draftFrom} max={draftTo || TODAY_ISO} onChange={e => setDraftFrom(e.target.value)}
                         className="w-full h-8 px-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md text-xs font-medium text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-primary/20" />
                     </div>
                     <div className="flex-1">
-                      <label className="block text-[9px] font-bold uppercase text-slate-400 mb-0.5">To</label>
+                      <label className="block text-[11px] font-bold uppercase text-slate-400 mb-0.5">To</label>
                       <input type="date" value={draftTo} min={draftFrom} max={TODAY_ISO} onChange={e => setDraftTo(e.target.value)}
                         className="w-full h-8 px-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md text-xs font-medium text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-primary/20" />
                     </div>

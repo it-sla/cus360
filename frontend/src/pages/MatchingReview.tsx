@@ -114,14 +114,14 @@ export default function MatchingReview() {
             {selectedShipment && (
               <div className="flex flex-col flex-1 overflow-hidden">
                 <div className="p-5 border-b border-slate-200 bg-slate-50">
-                  <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Source Record</div>
+                  <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Source Record</div>
                   <div className="font-medium text-slate-900">{selectedShipment.source_company_name || 'No Name Provided'}</div>
                   <div className="text-sm text-slate-500 font-mono mt-1">ICRIS: {selectedShipment.source_icris_number || 'Missing'}</div>
                   <div className="text-xs text-slate-400 mt-2">AWB: {selectedShipment.shipment_number}</div>
                 </div>
 
                 <div className="p-5 flex-1 overflow-auto">
-                  <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-3">Search & Link Company</div>
+                  <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-3">Search & Link Company</div>
                   
                   <div className="relative mb-4">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />

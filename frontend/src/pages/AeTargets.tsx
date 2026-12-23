@@ -190,7 +190,7 @@ export default function AeTargets() {
                             onClick={() => openCell(ae, i + 1)}
                             className="px-3 py-2 text-right font-mono cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60 group relative"
                           >
-                            <span className={t ? 'text-slate-700 dark:text-slate-300' : 'text-slate-300 dark:text-slate-700'}>{fmt$(t?.revenue_target)}</span>
+                            <span className={t ? 'text-slate-700 dark:text-slate-300' : 'text-slate-300 dark:text-slate-400'}>{fmt$(t?.revenue_target)}</span>
                             <Pencil size={10} className="hidden group-hover:inline ml-1 text-slate-400" />
                           </td>
                         );
@@ -277,15 +277,15 @@ function TargetEditModal({
 
         <div className="grid grid-cols-3 gap-3">
           <div>
-            <label className="text-[10px] font-bold uppercase text-slate-400">Weight (kg)</label>
+            <label className="text-[11px] font-bold uppercase text-slate-400">Weight (kg)</label>
             <input value={weight} onChange={(ev) => setWeight(ev.target.value)} type="number" className="w-full h-9 mt-1 px-2 border border-slate-200 dark:border-slate-800 rounded-lg bg-transparent text-sm" />
           </div>
           <div>
-            <label className="text-[10px] font-bold uppercase text-slate-400">Pieces</label>
+            <label className="text-[11px] font-bold uppercase text-slate-400">Pieces</label>
             <input value={piece} onChange={(ev) => setPiece(ev.target.value)} type="number" className="w-full h-9 mt-1 px-2 border border-slate-200 dark:border-slate-800 rounded-lg bg-transparent text-sm" />
           </div>
           <div>
-            <label className="text-[10px] font-bold uppercase text-slate-400">Revenue ($)</label>
+            <label className="text-[11px] font-bold uppercase text-slate-400">Revenue ($)</label>
             <input value={revenue} onChange={(ev) => setRevenue(ev.target.value)} type="number" className="w-full h-9 mt-1 px-2 border border-slate-200 dark:border-slate-800 rounded-lg bg-transparent text-sm" />
           </div>
         </div>
@@ -294,22 +294,22 @@ function TargetEditModal({
           <summary className="cursor-pointer font-semibold text-slate-500 dark:text-slate-400">Import targets (optional)</summary>
           <div className="grid grid-cols-3 gap-3 mt-2">
             <div>
-              <label className="text-[10px] font-bold uppercase text-slate-400">Weight (kg)</label>
+              <label className="text-[11px] font-bold uppercase text-slate-400">Weight (kg)</label>
               <input value={weightImp} onChange={(ev) => setWeightImp(ev.target.value)} type="number" className="w-full h-9 mt-1 px-2 border border-slate-200 dark:border-slate-800 rounded-lg bg-transparent text-sm" />
             </div>
             <div>
-              <label className="text-[10px] font-bold uppercase text-slate-400">Pieces</label>
+              <label className="text-[11px] font-bold uppercase text-slate-400">Pieces</label>
               <input value={pieceImp} onChange={(ev) => setPieceImp(ev.target.value)} type="number" className="w-full h-9 mt-1 px-2 border border-slate-200 dark:border-slate-800 rounded-lg bg-transparent text-sm" />
             </div>
             <div>
-              <label className="text-[10px] font-bold uppercase text-slate-400">Revenue ($)</label>
+              <label className="text-[11px] font-bold uppercase text-slate-400">Revenue ($)</label>
               <input value={revenueImp} onChange={(ev) => setRevenueImp(ev.target.value)} type="number" className="w-full h-9 mt-1 px-2 border border-slate-200 dark:border-slate-800 rounded-lg bg-transparent text-sm" />
             </div>
           </div>
         </details>
 
         <div>
-          <label className="text-[10px] font-bold uppercase text-slate-400">Notes</label>
+          <label className="text-[11px] font-bold uppercase text-slate-400">Notes</label>
           <textarea value={notes} onChange={(ev) => setNotes(ev.target.value)} rows={2} className="w-full mt-1 px-2 py-1.5 border border-slate-200 dark:border-slate-800 rounded-lg bg-transparent text-sm" />
         </div>
 

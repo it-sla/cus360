@@ -43,7 +43,7 @@ export function CompanyPicker({ value, onChange, autoFocus }: { value: PickedCom
               className="w-full text-left px-3 py-2 text-xs hover:bg-slate-50 dark:hover:bg-slate-800 border-b border-slate-100 dark:border-slate-800 last:border-0"
             >
               <div className="font-bold text-slate-800 dark:text-slate-200">{c.company_name}</div>
-              <div className="font-mono text-[10px] text-slate-500">{c.icris_number}</div>
+              <div className="font-mono text-[11px] text-slate-500">{c.icris_number}</div>
             </button>
           ))}
         </div>

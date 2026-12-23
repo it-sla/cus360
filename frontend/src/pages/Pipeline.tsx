@@ -7,6 +7,7 @@ import { useAuth } from '@/auth';
 import { ExportButton } from '@/components/ExportButton';
 import { exportXlsx } from '@/lib/exportXlsx';
 import { AlertTriangle, XCircle, Clock, MessageSquare, CheckCircle2, History, ArrowRightCircle, Ghost, RotateCcw } from 'lucide-react';
+import { activatable } from '@/lib/activatable';
 
 function formatMoney(value: number | null) {
   if (value === null || value === undefined) return '—';
@@ -136,7 +137,7 @@ export default function Pipeline() {
               CRM Active Pipeline, scraped periodically. Rows flag amber when overdue, red when lost.
             </p>
             {!historyMode && liveData?.as_of && (
-              <p className="flex items-center gap-1.5 text-xs text-slate-400 dark:text-slate-500 mt-1.5">
+              <p className="flex items-center gap-1.5 text-xs text-slate-400 dark:text-slate-400 mt-1.5">
                 <Clock size={11} className="shrink-0" />
                 Last synced {new Date(liveData.as_of).toLocaleString()}
               </p>
@@ -406,7 +407,7 @@ export default function Pipeline() {
                 return (
                   <Fragment key={item.id}>
                     <tr
-                      onClick={() => hasRemark && setExpandedId(isExpanded ? null : item.id)}
+                      {...(hasRemark ? activatable(() => setExpandedId(isExpanded ? null : item.id)) : {})}
                       className={`border-t border-slate-100 dark:border-slate-800 ${hasRemark ? 'cursor-pointer' : ''} ${
                         item.is_lost ? 'bg-rose-50/60 dark:bg-rose-950/10' : item.is_overdue ? 'bg-amber-50/60 dark:bg-amber-950/10' : ''
                       }`}
@@ -417,7 +418,7 @@ export default function Pipeline() {
                         <div className="flex flex-col gap-0.5">
                           <span className="whitespace-nowrap">{formatDate(item.expected_date)}</span>
                           {item.is_overdue && (
-                            <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400 w-fit">
+                            <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400 w-fit">
                               Follow up
                             </span>
                           )}
@@ -426,7 +427,7 @@ export default function Pipeline() {
                       <td className="px-3 py-2.5 text-slate-900 dark:text-white font-medium">
                         <span className="break-words">{item.company_name}</span>
                         {hasRemark && (
-                          <span title={isExpanded ? 'Hide remarks' : 'View remarks'} className="inline-flex items-center justify-center w-5 h-5 ml-1.5 rounded text-slate-400 hover:text-primary hover:bg-slate-100 dark:text-slate-500 dark:hover:text-primary dark:hover:bg-slate-800 transition-colors align-middle">
+                          <span title={isExpanded ? 'Hide remarks' : 'View remarks'} className="inline-flex items-center justify-center w-5 h-5 ml-1.5 rounded text-slate-400 hover:text-primary hover:bg-slate-100 dark:text-slate-400 dark:hover:text-primary dark:hover:bg-slate-800 transition-colors align-middle">
                             <MessageSquare size={12} className={isExpanded ? 'fill-current' : ''} />
                           </span>
                         )}
@@ -448,7 +449,7 @@ export default function Pipeline() {
                             <CheckCircle2 size={11} /> Win
                           </span>
                         ) : (
-                          <span className="text-slate-400 dark:text-slate-500">{item.win_loss || '—'}</span>
+                          <span className="text-slate-400 dark:text-slate-400">{item.win_loss || '—'}</span>
                         )}
                       </td>
                     </tr>
@@ -456,7 +457,7 @@ export default function Pipeline() {
                       <tr className="border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40">
                         <td colSpan={10} className="px-3 py-2.5 text-xs text-slate-600 dark:text-slate-300">
                           <span className="inline-flex items-center gap-1.5">
-                            <MessageSquare size={12} className="shrink-0 text-slate-400 dark:text-slate-500" />
+                            <MessageSquare size={12} className="shrink-0 text-slate-400 dark:text-slate-400" />
                             <span className="font-semibold text-slate-500 dark:text-slate-400">Remarks:</span>
                             {item.remarks}
                           </span>

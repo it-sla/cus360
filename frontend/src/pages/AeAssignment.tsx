@@ -8,6 +8,7 @@ import {
   UploadCloud, FileSpreadsheet, CheckCircle2, AlertTriangle, XCircle, Users,
   ArrowRight, X, Loader2, Edit2, Check, Trash2, Plus, Search, UserCog, Tag
 } from 'lucide-react';
+import { activatable } from '@/lib/activatable';
 
 const fmtNum = (n: number | null | undefined) => (n ?? 0).toLocaleString();
 const fmtDateTime = (d: string | null) =>
@@ -16,7 +17,7 @@ const fmtDateTime = (d: string | null) =>
 function StatCard({ label, value, tone }: { label: string; value: number; tone: string }) {
   return (
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 shadow-sm">
-      <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">{label}</div>
+      <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">{label}</div>
       <div className={`text-xl font-black tracking-tight ${tone}`}>{fmtNum(value)}</div>
     </div>
   );
@@ -93,7 +94,7 @@ function RosterTab() {
       </div>
       <table className="w-full text-left text-xs">
         <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
-          <tr className="text-[10px] uppercase font-bold tracking-wider text-slate-500 dark:text-slate-400">
+          <tr className="text-[11px] uppercase font-bold tracking-wider text-slate-500 dark:text-slate-400">
             <th className="px-4 py-2">Code</th>
             <th className="px-4 py-2">Name</th>
             <th className="px-4 py-2 text-right">Assigned Customers</th>
@@ -124,7 +125,7 @@ function RosterTab() {
               <td className="px-4 py-3">
                 <button
                   onClick={() => update.mutate({ code: ae.ae_code, data: { is_active: !ae.is_active } })}
-                  className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase border ${
+                  className={`px-1.5 py-0.5 rounded text-[11px] font-bold uppercase border ${
                     ae.is_active
                       ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-800/50'
                       : 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
@@ -322,7 +323,7 @@ function ManualAssignTab() {
         <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
-              <tr className="text-[10px] uppercase font-bold tracking-wider text-slate-500 dark:text-slate-400">
+              <tr className="text-[11px] uppercase font-bold tracking-wider text-slate-500 dark:text-slate-400">
                 <th className="px-4 py-2 w-8">
                   <input type="checkbox" checked={allOnPageSelected} onChange={toggleAllOnPage} />
                 </th>
@@ -340,7 +341,7 @@ function ManualAssignTab() {
                 <tr><td colSpan={5} className="px-4 py-6 text-center text-slate-400">No companies found.</td></tr>
               )}
               {companies.map(c => (
-                <tr key={c.company_id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 cursor-pointer" onClick={() => toggle(c.company_id)}>
+                <tr key={c.company_id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 cursor-pointer" {...activatable(() => toggle(c.company_id))}>
                   <td className="px-4 py-2.5">
                     <input type="checkbox" checked={selected.has(c.company_id)} onChange={() => toggle(c.company_id)} onClick={e => e.stopPropagation()} />
                   </td>
@@ -545,7 +546,7 @@ function ImportTab() {
           </div>
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
-              <tr className="text-[10px] uppercase font-bold tracking-wider text-slate-500 dark:text-slate-400">
+              <tr className="text-[11px] uppercase font-bold tracking-wider text-slate-500 dark:text-slate-400">
                 <th className="px-4 py-2">File</th>
                 <th className="px-4 py-2">When</th>
                 <th className="px-4 py-2 text-right">Reassigned</th>

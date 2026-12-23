@@ -65,7 +65,7 @@ export default function GeographyAnalytics() {
   const shipBarOption = {
     tooltip: { trigger: 'axis', backgroundColor: '#fff', borderColor: '#e2e8f0', textStyle: { color: '#0f172a' } },
     grid: { left: '3%', right: '4%', bottom: '10%', top: '5%', containLabel: true },
-    xAxis: { type: 'category', data: data.shipments_by_country.slice(0,10).map((d:any)=>d.name), axisLabel: { interval: 0, rotate: 30, fontSize: 10 } },
+    xAxis: { type: 'category', data: data.shipments_by_country.slice(0,10).map((d:any)=>d.name), axisLabel: { interval: 0, rotate: 30, fontSize: 11 } },
     yAxis: { type: 'value', splitLine: { lineStyle: { type: 'dashed', color: '#e2e8f0' } } },
     series: [{
       type: 'bar',
@@ -86,7 +86,7 @@ export default function GeographyAnalytics() {
       type: 'bar',
       data: data.weight_by_country.slice(0,10).map((d:any)=>d.value).reverse(),
       itemStyle: { color: '#f59e0b', borderRadius: [0,4,4,0] },
-      label: { show: true, position: 'right', formatter: (p:any) => fmtNum(p.value) + ' kg', fontSize: 10, color: '#64748b' }
+      label: { show: true, position: 'right', formatter: (p:any) => fmtNum(p.value) + ' kg', fontSize: 11, color: '#64748b' }
     }]
   };
 
@@ -120,12 +120,12 @@ export default function GeographyAnalytics() {
 
       {/* KPI CARDS */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
-        <KpiCard title="Countries Served" value={kpis.countries_served.value} icon={Globe} className="border-t-2 border-t-blue-500" />
-        <KpiCard title="Int'l Revenue" value={fmt$(kpis.international_revenue.value)} icon={DollarSign} className="border-t-2 border-t-indigo-500" />
-        <KpiCard title="Total Shipments" value={fmtNum(kpis.total_shipments.value)} icon={Package} className="border-t-2 border-t-rose-500" />
-        <KpiCard title="Total Weight" value={`${fmtNum(kpis.total_weight.value)} kg`} icon={Weight} className="border-t-2 border-t-cyan-500" />
-        <KpiCard title="Avg Rev / Country" value={fmt$(kpis.avg_revenue_per_country.value)} icon={TrendingUp} className="border-t-2 border-t-purple-500" />
-        <KpiCard title="Avg Ship / Country" value={fmtNum(Math.round(kpis.avg_shipments_per_country.value))} icon={TrendingUp} className="border-t-2 border-t-fuchsia-500" />
+        <KpiCard title="Countries Served" value={kpis.countries_served.value} icon={Globe} />
+        <KpiCard title="Int'l Revenue" value={fmt$(kpis.international_revenue.value)} icon={DollarSign} />
+        <KpiCard title="Total Shipments" value={fmtNum(kpis.total_shipments.value)} icon={Package} />
+        <KpiCard title="Total Weight" value={`${fmtNum(kpis.total_weight.value)} kg`} icon={Weight} />
+        <KpiCard title="Avg Rev / Country" value={fmt$(kpis.avg_revenue_per_country.value)} icon={TrendingUp} />
+        <KpiCard title="Avg Ship / Country" value={fmtNum(Math.round(kpis.avg_shipments_per_country.value))} icon={TrendingUp} />
       </div>
 
       {/* CHARTS ROW */}

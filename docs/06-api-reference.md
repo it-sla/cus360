@@ -164,6 +164,7 @@ Results carry a `rank` (lower = better): exact ICRIS 1 · exact tracking 2 · ex
 
 | Method | Path | Notes |
 |---|---|---|
+| GET | `/system-health` | Any signed-in user. Sync state `ok` / `degraded` / `off`, with the problems behind it |
 | GET | `/crm-sync/status` | Worker heartbeat, queue depth |
 | GET | `/crm-sync/diagnose` | Connector diagnostics. **No frontend client method exists** |
 | GET | `/crm-sync/runs` · `/crm-sync/runs/{id}` | Run list / detail |

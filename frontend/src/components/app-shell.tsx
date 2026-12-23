@@ -153,7 +153,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  // On phones the sidebar is an overlay drawer, closed until asked for.
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 768);
+  useEffect(() => { if (window.innerWidth < 768) setSidebarOpen(false); }, [location.pathname]);
+  const { data: health } = useQuery({ queryKey: ['system-health'], queryFn: api.getSystemHealth, refetchInterval: 60000 });
+  // A failed health request must not look healthy.
+  const healthLabel = !health ? 'Status unknown' : health.state === 'ok' ? 'CRM sync healthy' : health.state === 'off' ? 'CRM sync is turned off' : health.problems[0];
+  const healthDot = !health || health.state === 'off' ? 'bg-zinc-500' : health.state === 'ok' ? 'bg-emerald-400' : 'bg-amber-400';
   const [bellOpen, setBellOpen] = useState(false);
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   const [insightCategory, setInsightCategory] = useState<string | null>(null);
@@ -262,7 +268,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   });
 
   const alertsQuery = useQuery({ queryKey: ['alerts'], queryFn: api.getAlerts, refetchInterval: 60000, staleTime: 30000 });
-  const highAlertCount = (alertsQuery.data?.alerts || []).filter((a: any) => a.severity === 'high').length;
+  const highAlertCount = (alertsQuery.data?.alerts || []).filter((a: any) => a.severity === 'high' && !a.is_backlog).length;
   const pipelineQuery = useQuery({ queryKey: ['pipeline', 'overdue-summary'], queryFn: () => api.getPipeline({ overdue_only: true }), refetchInterval: 60000, staleTime: 30000 });
   const overdueCount = pipelineQuery.data?.total ?? 0;
 
@@ -289,10 +295,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex h-screen w-full bg-zinc-950 font-sans overflow-hidden text-zinc-50">
       {/* Sidebar — collapses to an icon rail (never fully disappears, so navigation is always
           reachable) rather than the old width:0 behavior that hid every link and icon. */}
+      {sidebarOpen && <div aria-hidden className="md:hidden fixed inset-0 z-40 bg-black/60" onClick={() => setSidebarOpen(false)} />}
       <aside
         className={cn(
           "bg-zinc-950 text-zinc-400 flex flex-col justify-between flex-shrink-0 border-r border-zinc-800 z-20 transition-[width] duration-200",
-          sidebarOpen ? "w-[240px]" : "w-[64px]"
+          sidebarOpen ? "w-[240px] max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-50" : "w-[64px] max-md:hidden"
         )}
       >
         <div className={cn("border-b border-zinc-800 flex items-center justify-center", sidebarOpen ? "px-5 py-4" : "px-2 py-4")}>
@@ -413,7 +420,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             return (
               <Collapsible.Root open={isOpen} onOpenChange={() => toggleGroup(groupName)} key={groupName} className="space-y-1">
                 <Collapsible.Trigger className={cn(
-                  "flex items-center w-full justify-between text-[10px] font-bold uppercase tracking-widest px-3 py-2 transition-colors",
+                  "flex items-center w-full justify-between text-[11px] font-bold uppercase tracking-widest px-3 py-2 transition-colors",
                   groupActive ? "text-zinc-200" : "text-zinc-500 hover:text-zinc-50"
                 )}>
                   <span className="flex items-center gap-1.5">
@@ -472,7 +479,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         {badge > 0 && (
                           <span
                             title={item.path === '/app/alerts' ? `${badge} critical-severity alert${badge === 1 ? '' : 's'}` : `${badge} overdue`}
-                            className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-rose-500/20 text-rose-400"
+                            className="text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-rose-500/20 text-rose-800 dark:text-rose-300"
                           >
                             {badge}{item.path === '/app/alerts' ? ' crit' : ''}
                           </span>
@@ -488,12 +495,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <div className={cn("border-t border-zinc-800 bg-zinc-950", sidebarOpen ? "px-4 py-3" : "px-2 py-3")}>
           {sidebarOpen ? (
-            <div className="flex items-center gap-2 text-[11px] font-semibold text-zinc-400">
-              <div className="w-2 h-2 rounded-full bg-emerald-400" />
-              All systems operational
+            <div role="status" title={health?.problems.join('\n')} className="flex items-center gap-2 text-[11px] font-semibold text-zinc-400">
+              <div className={cn("w-2 h-2 rounded-full shrink-0", healthDot)} />
+              {healthLabel}
             </div>
           ) : (
-            <div className="flex justify-center"><div className="w-2 h-2 rounded-full bg-emerald-400" /></div>
+            <div role="status" aria-label={healthLabel} title={healthLabel} className="flex justify-center"><div className={cn("w-2 h-2 rounded-full", healthDot)} /></div>
           )}
         </div>
       </aside>
@@ -578,7 +585,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 >
                   <Bell size={18} />
                   {unreadCount > 0 && (
-                    <span className="absolute top-1 right-1 min-w-[15px] h-[15px] px-[3px] rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center leading-none">
+                    <span className="absolute top-1 right-1 min-w-[15px] h-[15px] px-[3px] rounded-full bg-rose-600 text-white text-[11px] font-bold flex items-center justify-center leading-none">
                       {unreadCount > 99 ? '99+' : unreadCount}
                     </span>
                   )}
@@ -646,7 +653,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         }
                         return buckets.map((bucket) => (
                           <div key={bucket.label}>
-                            <div className="px-3 pt-2 pb-1 text-[10px] font-bold text-zinc-500 uppercase tracking-wider">
+                            <div className="px-3 pt-2 pb-1 text-[11px] font-bold text-zinc-500 uppercase tracking-wider">
                               {bucket.label}
                             </div>
                             {bucket.rows.map((insight) => {
@@ -664,13 +671,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                   <div className="min-w-0 flex-1">
                                     <div className="flex items-start justify-between gap-2">
                                       <p className="text-xs font-semibold text-zinc-100 leading-snug truncate">{insight.title}</p>
-                                      <span className="text-[10px] text-zinc-500 shrink-0 mt-0.5">{relativeDate(insight.occurred_at)}</span>
+                                      <span className="text-[11px] text-zinc-500 shrink-0 mt-0.5">{relativeDate(insight.occurred_at)}</span>
                                     </div>
                                     <p className="text-[11px] text-zinc-400 mt-1 line-clamp-2 leading-relaxed">{cleanInsightDescription(insight.description)}</p>
                                     <div className="flex items-center gap-1.5 mt-1.5">
-                                      <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-500 bg-zinc-800 px-1.5 py-0.5 rounded">{insight.category}</span>
+                                      <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 bg-zinc-800 px-1.5 py-0.5 rounded">{insight.category}</span>
                                       {insight.ae_code && (
-                                        <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-500 bg-zinc-800 px-1.5 py-0.5 rounded">AE {insight.ae_code}</span>
+                                        <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 bg-zinc-800 px-1.5 py-0.5 rounded">AE {insight.ae_code}</span>
                                       )}
                                     </div>
                                   </div>

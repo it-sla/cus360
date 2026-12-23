@@ -10,7 +10,7 @@
   --color-background: #ffffff;      /* app shell */
   --color-foreground: #09090b;      /* zinc-950 — primary text */
 
-  --color-primary: #3b82f6;         /* blue-500 — accent */
+  --color-primary: #2563eb;         /* blue-600 — 4.5:1 on white */
   --color-primary-foreground: #ffffff;
 
   --color-secondary: #f4f4f5;       /* zinc-100 */
@@ -319,3 +319,30 @@
   --color-chart-scale-pattern-color: var(----chart-scale-pattern-color);
 }
 
+
+/* Keyboard focus on clickable rows (see lib/activatable.ts). */
+tr[tabindex="0"]:focus-visible,
+div[tabindex="0"]:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: -2px;
+}
+
+/* Muted text must stay readable (4.5:1): the raw zinc-500/600 and slate-400 utilities don't. */
+@layer utilities {
+  .dark .text-zinc-500, .dark .text-zinc-600,
+  .dark .placeholder\:text-zinc-500::placeholder { color: #a1a1aa; }
+  html:not(.dark) .text-zinc-500, html:not(.dark) .text-zinc-600 { color: #52525b; }
+  html:not(.dark) .text-slate-300, html:not(.dark) .text-slate-400 { color: var(--color-slate-500); }
+  html:not(.dark) .text-slate-500 { color: var(--color-slate-600); }
+  html:not(.dark) .text-emerald-600 { color: var(--color-emerald-700); }
+  html:not(.dark) .text-amber-600 { color: var(--color-amber-700); }
+  /* Pages authored dark-first use pale accent text that washes out on white. */
+  html:not(.dark) .text-emerald-400, html:not(.dark) .text-emerald-500 { color: var(--color-emerald-800); }
+  html:not(.dark) .text-amber-400, html:not(.dark) .text-amber-500 { color: var(--color-amber-800); }
+  html:not(.dark) .text-blue-400, html:not(.dark) .text-blue-500 { color: var(--color-blue-700); }
+  html:not(.dark) .text-teal-400, html:not(.dark) .text-teal-500 { color: var(--color-teal-800); }
+  html:not(.dark) .text-rose-400, html:not(.dark) .text-rose-500 { color: var(--color-rose-700); }
+  html:not(.dark) .text-sky-400, html:not(.dark) .text-sky-500 { color: var(--color-sky-700); }
+  html:not(.dark) .text-indigo-400, html:not(.dark) .text-indigo-500 { color: var(--color-indigo-700); }
+  html:not(.dark) .text-violet-400, html:not(.dark) .text-violet-500 { color: var(--color-violet-700); }
+}

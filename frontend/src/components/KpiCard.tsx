@@ -45,13 +45,13 @@ export function KpiCard({
     <Card 
       onClick={onClick}
       className={cn(
-        "p-4 rounded-lg border border-zinc-800 bg-zinc-900 flex flex-col justify-between relative overflow-hidden group transition-all duration-200 border-t-2 border-t-zinc-700/80 shadow-md",
+        "p-4 rounded-lg border border-zinc-800 bg-zinc-900 flex flex-col justify-between relative overflow-hidden group transition-all duration-200 shadow-md",
         onClick ? "cursor-pointer hover:bg-zinc-800/90 hover:border-zinc-700 hover:-translate-y-0.5 hover:shadow-xl" : "",
         className
       )}
     >
       <div className="flex justify-between items-start mb-3 relative z-10 gap-1.5">
-        <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wide text-zinc-400 leading-tight group-hover:text-zinc-200 transition-colors flex-1 min-w-0 break-words min-h-[2rem]">{title}</div>
+        <div className="text-[11px] sm:text-[11px] font-bold uppercase tracking-wide text-zinc-400 leading-tight group-hover:text-zinc-200 transition-colors flex-1 min-w-0 break-words min-h-[2rem]">{title}</div>
         <Icon size={14} className="text-zinc-500 group-hover:text-zinc-100 group-hover:scale-110 transition-all shrink-0 mt-0.5" />
       </div>
       
@@ -78,8 +78,8 @@ export function KpiCard({
         const tone = pct >= 100 ? 'text-emerald-400 bg-emerald-400/10' : pct >= 70 ? 'text-amber-400 bg-amber-400/10' : 'text-rose-400 bg-rose-400/10';
         return (
           <div key={i} className="flex items-center justify-between gap-2 mb-2 relative z-10">
-            <span className="text-[10px] font-semibold text-zinc-400">{t.label ?? 'CRM'} {fmt(t.target)}</span>
-            <span className={cn('inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold shrink-0', tone)}>{pct}%</span>
+            <span className="text-[11px] font-semibold text-zinc-400">{t.label ?? 'CRM'} {fmt(t.target)}</span>
+            <span className={cn('inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-bold shrink-0', tone)}>{pct}%</span>
           </div>
         );
       })}

@@ -43,12 +43,12 @@ export function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; on
           ) : (
             <form onSubmit={(e) => { e.preventDefault(); if (canSubmit) mutation.mutate(); }} className="space-y-3">
               <div>
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 block">Current Password</label>
+                <label className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1 block">Current Password</label>
                 <input type={show ? 'text' : 'password'} value={current} onChange={(e) => setCurrent(e.target.value)} autoFocus
                   className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs outline-none focus:border-teal-400" />
               </div>
               <div>
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 block">New Password</label>
+                <label className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1 block">New Password</label>
                 <div className="relative">
                   <input type={show ? 'text' : 'password'} value={next} onChange={(e) => setNext(e.target.value)}
                     className="w-full h-9 px-3 pr-9 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs outline-none focus:border-teal-400" />
@@ -56,13 +56,13 @@ export function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; on
                     {show ? <EyeOff size={14} /> : <Eye size={14} />}
                   </button>
                 </div>
-                {tooShort && <p className="text-[10px] text-rose-500 mt-1">At least 8 characters.</p>}
+                {tooShort && <p className="text-[11px] text-rose-500 mt-1">At least 8 characters.</p>}
               </div>
               <div>
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 block">Confirm New Password</label>
+                <label className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1 block">Confirm New Password</label>
                 <input type={show ? 'text' : 'password'} value={confirm} onChange={(e) => setConfirm(e.target.value)}
                   className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs outline-none focus:border-teal-400" />
-                {mismatch && <p className="text-[10px] text-rose-500 mt-1">Passwords don't match.</p>}
+                {mismatch && <p className="text-[11px] text-rose-500 mt-1">Passwords don't match.</p>}
               </div>
 
               {mutation.isError && (
@@ -71,7 +71,7 @@ export function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; on
                 </p>
               )}
 
-              <p className="text-[10px] text-slate-400">This signs you out of every other device — this session stays signed in.</p>
+              <p className="text-[11px] text-slate-400">This signs you out of every other device — this session stays signed in.</p>
 
               <button type="submit" disabled={!canSubmit}
                 className="w-full h-9 bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors">

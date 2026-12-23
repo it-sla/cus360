@@ -30,7 +30,7 @@ function Stat({ label, value, popPct }: { label: string; value: string; popPct?:
   const isPositive = hasTrend && popPct >= 0;
   return (
     <div className="min-w-0">
-      <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400 mb-1">{label}</div>
+      <div className="text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-1">{label}</div>
       <div className="flex items-baseline gap-2 flex-wrap">
         <div className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tabular-nums truncate" title={value}>{value}</div>
         {hasTrend && (
@@ -95,7 +95,7 @@ export default function DocumentTypeAnalytics() {
     tooltip: { trigger: 'axis', backgroundColor: '#fff', borderColor: '#e2e8f0', textStyle: { color: '#0f172a' } },
     legend: { data: ['DOC', 'Unclassified'], top: 0, textStyle: { fontSize: 11 } },
     grid: { left: '3%', right: '4%', bottom: '3%', top: '15%', containLabel: true },
-    xAxis: { type: 'category', data: trend.map(t => t.period), axisLabel: { fontSize: 10, rotate: 30 } },
+    xAxis: { type: 'category', data: trend.map(t => t.period), axisLabel: { fontSize: 11, rotate: 30 } },
     yAxis: { type: 'value', splitLine: { lineStyle: { type: 'dashed', color: '#e2e8f0' } } },
     series: [
       { name: 'DOC', type: 'bar', stack: 'total', data: trend.map(t => t.doc_count), itemStyle: { color: DOC_COLOR } },
@@ -112,7 +112,7 @@ export default function DocumentTypeAnalytics() {
       type: 'bar',
       data: topDocDestinations.map((d: any) => d.doc_count).reverse(),
       itemStyle: { color: DOC_COLOR, borderRadius: [0,4,4,0] },
-      label: { show: true, position: 'right', formatter: (p: any) => fmtNum(p.value), fontSize: 10, color: '#64748b' }
+      label: { show: true, position: 'right', formatter: (p: any) => fmtNum(p.value), fontSize: 11, color: '#64748b' }
     }]
   };
 
@@ -144,7 +144,7 @@ export default function DocumentTypeAnalytics() {
       {/* KPI STRIPS — one full-width row per bucket, 4 stats laid out horizontally so
           values never get squeezed into a narrow nested-card column. */}
       <div className="space-y-3">
-        <div className="bg-white rounded-[16px] border border-[#E2E8F0] shadow-[0_2px_4px_rgba(15,23,42,0.04)] p-5 dark:bg-zinc-900 dark:border-zinc-800 border-l-4" style={{ borderLeftColor: DOC_COLOR }}>
+        <div className="bg-white rounded-[16px] border border-[#E2E8F0] shadow-[0_2px_4px_rgba(15,23,42,0.04)] p-5 dark:bg-zinc-900 dark:border-zinc-800">
           <div className="flex items-center gap-2 mb-4"><FileText size={16} style={{ color: DOC_COLOR }} /><h3 className="text-sm font-bold text-slate-900 dark:text-white">DOC</h3><span className="text-[11px] text-slate-400">Document + Letter</span></div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6">
             <Stat label="Shipments" value={fmtNum(kpis.doc.shipments.value)} popPct={showTrend ? kpis.doc.shipments.pop_pct : undefined} />
@@ -153,7 +153,7 @@ export default function DocumentTypeAnalytics() {
             <Stat label="Avg Rev/Shipment" value={fmt$(kpis.doc.avg_revenue_per_shipment.value)} popPct={showTrend ? kpis.doc.avg_revenue_per_shipment.pop_pct : undefined} />
           </div>
         </div>
-        <div className="bg-white rounded-[16px] border border-[#E2E8F0] shadow-[0_2px_4px_rgba(15,23,42,0.04)] p-5 dark:bg-zinc-900 dark:border-zinc-800 border-l-4" style={{ borderLeftColor: UNCLASSIFIED_COLOR }}>
+        <div className="bg-white rounded-[16px] border border-[#E2E8F0] shadow-[0_2px_4px_rgba(15,23,42,0.04)] p-5 dark:bg-zinc-900 dark:border-zinc-800">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2"><HelpCircle size={16} style={{ color: UNCLASSIFIED_COLOR }} /><h3 className="text-sm font-bold text-slate-900 dark:text-white">Unclassified</h3><span className="text-[11px] text-slate-400">Blank Bill Type</span></div>
             {kpis.unclassified.shipments.value > 0 && (
@@ -241,7 +241,7 @@ export default function DocumentTypeAnalytics() {
                   .map((r: any) => (
                     <tr key={r.destination}>
                       <td className="px-4 py-3 font-medium text-slate-800 dark:text-slate-200">{r.destination}</td>
-                      <td className="px-4 py-3 text-right font-bold" style={{ color: DOC_COLOR }}>{fmtNum(r.doc_count)}</td>
+                      <td className="px-4 py-3 text-right font-bold text-blue-600 dark:text-blue-400">{fmtNum(r.doc_count)}</td>
                       <td className="px-4 py-3 text-right text-slate-600 dark:text-slate-400">{fmtNum(r.unclassified_count)}</td>
                     </tr>
                   ))}
@@ -271,7 +271,7 @@ export default function DocumentTypeAnalytics() {
               ) : (
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50/80 border-b border-slate-100 sticky top-0">
-                    <tr className="text-[10px] uppercase font-bold tracking-wider text-slate-500">
+                    <tr className="text-[11px] uppercase font-bold tracking-wider text-slate-500">
                       <th className="px-4 py-2.5">AWB</th>
                       <th className="px-4 py-2.5">Customer</th>
                       <th className="px-4 py-2.5">Date</th>

@@ -14,7 +14,7 @@ Run via:
 """
 from fastapi.testclient import TestClient
 
-from app.main import app, REVENUE_AMOUNT_SQL
+from app.main import app, REVENUE_AMOUNT_SQL, EXPORT_SQL
 from app.db import SessionLocal
 
 results = []
@@ -43,15 +43,24 @@ try:
     data = res.json()
     endpoint_total_rev = data['kpi_cards']['total_billing']['value']
 
-    ground_truth_rev = scalar(f"SELECT round(coalesce(sum({REVENUE_AMOUNT_SQL}), 0)::numeric, 2) FROM shipments s")
-    check("KPI-2 all_time total revenue matches independent SUM(REVENUE_AMOUNT_SQL)",
+    ground_truth_rev = scalar(f"SELECT round(coalesce(sum({REVENUE_AMOUNT_SQL}), 0)::numeric, 2) FROM shipments s WHERE {EXPORT_SQL}")
+    check("KPI-2 all_time total revenue matches independent SUM(REVENUE_AMOUNT_SQL) over export shipments",
           round(float(endpoint_total_rev), 2), round(float(ground_truth_rev), 2),
-          "REVENUE_AMOUNT_SQL is the single shared revenue expression; the dashboard total must equal a plain SUM over all shipments at all_time")
+          "REVENUE_AMOUNT_SQL is the single shared revenue expression; the dashboard's export cards count export shipments only (EXPORT_SQL), imports are in import_summary")
+
+    # ---- 1b. import_summary (all_time) matches an independent count/sum over import manifests
+    imp = data['import_summary']
+    gt_imp = db.execute(__import__('sqlalchemy').text(f"""
+        SELECT count(*)::int n, round(coalesce(sum({REVENUE_AMOUNT_SQL}), 0)::numeric, 2) rev
+        FROM shipments s WHERE s.crm_manifest_direction = 'import'""")).mappings().one()
+    check("KPI-2b all_time import_summary shipments/revenue match independent import totals",
+          (imp['shipments'], round(float(imp['revenue']), 2)), (gt_imp['n'], round(float(gt_imp['rev']), 2)),
+          "Export cards + import_summary must together cover every shipment with a direction -- nothing silently dropped")
 
     # ---- 2. active_customers (all_time) matches independent distinct company_id count
     endpoint_active = data['kpi_cards']['active_customers']['value']
-    ground_truth_active = scalar("SELECT count(DISTINCT company_id) FROM shipments WHERE company_id IS NOT NULL")
-    check("KPI-3 all_time active_customers matches distinct company_id count on shipments",
+    ground_truth_active = scalar(f"SELECT count(DISTINCT s.company_id) FROM shipments s WHERE s.company_id IS NOT NULL AND {EXPORT_SQL}")
+    check("KPI-3 all_time active_customers matches distinct company_id count on export shipments",
           int(endpoint_active), int(ground_truth_active))
 
     # ---- 3. ARPU = total_revenue / active_customers, recomputed from the endpoint's own reported figures

@@ -3,7 +3,7 @@ and constraints in docs/customer-segmentation-rules.md — short version:
 
 - Each AE with a known email (a User row, role='ae', matching ae_code) gets an HTML
   detail table of just their own overdue accounts.
-- Every admin User gets one HTML summary report (totals, by-AE, by-tier, and a short
+- Every admin / sales lead User gets one HTML summary report (totals, by-AE, by-tier, and a short
   worst-offenders list) covering every overdue account, every AE -- deliberately not a
   full per-company dump, since the AE digests already carry that detail.
 - AE codes with no known email (most of them today — see the doc) aren't emailed
@@ -31,17 +31,38 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from .core import settings
-from .models import CrmSyncState, User
+from .models import ActivityLog, CrmSyncState, User
 from .tier_alerts import get_tier_shipping_gap_breaches, get_tier_shipping_gap_due_warnings
 
 log = logging.getLogger('email-notifications')
+
+
+# Roles that get the company-wide (all customers, all AEs) digest, breach alert and weekly report.
+SUMMARY_ROLES = ('super_admin', 'admin', 'sales_lead')
 
 
 def _smtp_configured() -> bool:
     return bool(settings.smtp_username and settings.smtp_password.get_secret_value())
 
 
-def send_password_reset_email(to_email: str, reset_link: str) -> bool:
+def send_setup_email(user: User, setup_link: str, db: Session) -> bool:
+    """Emails a new (or re-invited) user their one-time setup link, so an admin no longer
+    has to copy it out by hand. Result is recorded per user like every other send."""
+    if not _smtp_configured():
+        _record(db, user, 'setup', False, 'SMTP not configured')
+        return False
+    text_body = (
+        f'Hi {user.display_name},\n\nYou have been given access to Customer 360.\n\n'
+        f'Set your password with this link (valid for 7 days, one-time use):\n{setup_link}\n'
+    )
+    html_body = (
+        f'<p>Hi {escape(user.display_name)},</p><p>You have been given access to Customer 360.</p>'
+        f'<p><a href="{escape(setup_link)}">Click here to set your password</a> (valid for 7 days, one-time use).</p>'
+    )
+    return _send_email(user.email, 'Your Customer 360 account', text_body, html_body, db=db, user=user, kind='setup')
+
+
+def send_password_reset_email(to_email: str, reset_link: str, db: Session | None = None, user: User | None = None) -> bool:
     """Same setup-token link an admin can also issue by hand — 7-day TTL, one-time
     use (auth.SETUP_TOKEN_TTL_DAYS / generate_setup_token). Silent no-op if SMTP
     isn't configured, same as every other sender in this module."""
@@ -59,10 +80,21 @@ def send_password_reset_email(to_email: str, reset_link: str) -> bool:
         f'<p><a href="{escape(reset_link)}">Click here to set a new password</a> (valid for 7 days, one-time use).</p>'
         "<p>If you didn't request this, you can ignore this email.</p>"
     )
-    return _send_email(to_email, subject, text_body, html_body)
+    return _send_email(to_email, subject, text_body, html_body, db=db, user=user, kind='password_reset')
 
 
-def _send_email(to: str, subject: str, text_body: str, html_body: str) -> bool:
+def _record(db: Session | None, user: User | None, kind: str | None, ok: bool, error: str | None = None) -> None:
+    """One activity_logs row per send attempt to a known user — the Users panel reads the
+    latest row per (user, kind) for its sent/failed checklist. The caller commits."""
+    if db is None or user is None:
+        return
+    db.add(ActivityLog(entity_type='user', entity_id=user.id, action='email_sent' if ok else 'email_failed',
+                       description=f"{kind} email {'sent' if ok else 'failed'} to {user.email}" + (f' ({error})' if error else ''),
+                       source='system', metadata_json={'kind': kind, **({'error': error} if error else {})}))
+
+
+def _send_email(to: str, subject: str, text_body: str, html_body: str,
+                db: Session | None = None, user: User | None = None, kind: str | None = None) -> bool:
     msg = MIMEMultipart('alternative')
     msg['Subject'] = subject
     msg['From'] = settings.smtp_from_email or settings.smtp_username
@@ -75,9 +107,11 @@ def _send_email(to: str, subject: str, text_body: str, html_body: str) -> bool:
             server.starttls()
             server.login(settings.smtp_username, settings.smtp_password.get_secret_value())
             server.sendmail(msg['From'], [to], msg.as_string())
+        _record(db, user, kind, True)
         return True
     except (smtplib.SMTPException, OSError) as exc:
         log.warning('smtp_send_failed to=%s error=%s', to, type(exc).__name__)
+        _record(db, user, kind, False, type(exc).__name__)
         return False
 
 
@@ -269,16 +303,16 @@ def send_tier_alert_digests(db: Session) -> dict:
             continue
         text_body, html_body = _format_ae_digest(their_breaches, their_warnings)
         subject = f"Customer 360: {len(their_breaches)} overdue" + (f", {len(their_warnings)} due soon" if their_warnings else "")
-        if _send_email(u.email, subject, text_body, html_body):
+        if _send_email(u.email, subject, text_body, html_body, db=db, user=u, kind='tier_digest'):
             result['ae_emails_sent'] += 1
 
-    admin_users = db.scalars(select(User).where(User.role.in_(['admin', 'super_admin']), User.is_active == True, User.email_alerts_enabled == True)).all()
+    admin_users = db.scalars(select(User).where(User.role.in_(SUMMARY_ROLES), User.is_active == True, User.email_alerts_enabled == True)).all()
     if admin_users:
         admin_text, admin_html = _format_admin_summary(breaches, db, warnings)
         ae_count = len({b['assigned_ae_code'] for b in breaches if b['assigned_ae_code']})
         admin_subject = f"Customer 360: Daily digest — {len(breaches)} overdue, {len(warnings)} due soon"
         for u in admin_users:
-            if _send_email(u.email, admin_subject, admin_text, admin_html):
+            if _send_email(u.email, admin_subject, admin_text, admin_html, db=db, user=u, kind='tier_digest'):
                 result['admin_emails_sent'] += 1
 
     return result
@@ -352,6 +386,14 @@ def send_immediate_tier_breach_emails(db: Session) -> dict:
     state = db.scalar(select(CrmSyncState).where(CrmSyncState.entity_type == _IMMEDIATE_NOTIFIED_ENTITY))
     # notified_map: {company_id: iso_timestamp} — append-only with 7-day TTL expiry
     raw_map: dict = (state.cursor_json or {}) if state else {}
+    # Pre-2026-10 rows stored {"notified_company_ids": [...]} with no timestamps; reading that
+    # as {cid: ts} crashed every run. Count those companies as notified now, so switching
+    # formats doesn't re-alert every open breach at once.
+    legacy = raw_map.get('notified_company_ids')
+    if isinstance(legacy, list):
+        legacy_ts = datetime.utcnow().isoformat()
+        raw_map = {str(cid): legacy_ts for cid in legacy}
+    raw_map = {cid: ts for cid, ts in raw_map.items() if isinstance(ts, str)}
     cutoff = (datetime.utcnow() - timedelta(days=7)).isoformat()
     already_notified = {cid for cid, ts in raw_map.items() if ts >= cutoff}
 
@@ -384,15 +426,15 @@ def send_immediate_tier_breach_emails(db: Session) -> dict:
                 continue
             text_body, html_body = _format_immediate_breach_group(ae_breaches)
             ae_subject = subject if n == 1 else f"Urgent: {len(ae_breaches)} new SLA breach{'es' if len(ae_breaches) != 1 else ''} in your accounts"
-            if _send_email(ae_user.email, ae_subject, text_body, html_body):
+            if _send_email(ae_user.email, ae_subject, text_body, html_body, db=db, user=ae_user, kind='breach_alert'):
                 result['ae_emails_sent'] += 1
 
         # Admins get one email with all new breaches
-        admin_users = db.scalars(select(User).where(User.role.in_(['admin', 'super_admin']), User.is_active == True, User.email_alerts_enabled == True)).all()  # noqa: E712
+        admin_users = db.scalars(select(User).where(User.role.in_(SUMMARY_ROLES), User.is_active == True, User.email_alerts_enabled == True)).all()  # noqa: E712
         if admin_users:
             text_body, html_body = _format_immediate_breach_group(new_breaches)
             for u in admin_users:
-                if _send_email(u.email, subject, text_body, html_body):
+                if _send_email(u.email, subject, text_body, html_body, db=db, user=u, kind='breach_alert'):
                     result['admin_emails_sent'] += 1
 
     if not state:
@@ -626,7 +668,7 @@ def send_weekly_report(db: Session) -> dict:
 
     # Admin/super_admin: full report
     admin_users = db.scalars(select(User).where(
-        User.role.in_(['admin', 'super_admin']), User.is_active == True, User.email_alerts_enabled == True  # noqa: E712
+        User.role.in_(SUMMARY_ROLES), User.is_active == True, User.email_alerts_enabled == True  # noqa: E712
     )).all()
     if admin_users:
         admin_text, admin_html = _format_weekly_admin(
@@ -634,7 +676,7 @@ def send_weekly_report(db: Session) -> dict:
         )
         subject = f"Customer 360: Weekly Report ({period_label})"
         for u in admin_users:
-            if _send_email(u.email, subject, admin_text, admin_html):
+            if _send_email(u.email, subject, admin_text, admin_html, db=db, user=u, kind='weekly_report'):
                 result['admin_emails_sent'] += 1
 
     # AE users: their own slice
@@ -647,7 +689,7 @@ def send_weekly_report(db: Session) -> dict:
             u.ae_code, ae_perf_by_code.get(u.ae_code), ae_top, week_start, week_end
         )
         subject = f"Customer 360: Your Weekly Report ({period_label})"
-        if _send_email(u.email, subject, ae_text, ae_html):
+        if _send_email(u.email, subject, ae_text, ae_html, db=db, user=u, kind='weekly_report'):
             result['ae_emails_sent'] += 1
 
     return result

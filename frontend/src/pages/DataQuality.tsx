@@ -11,6 +11,7 @@ import {
   History, ListChecks
 } from 'lucide-react';
 import * as Dialog from '@radix-ui/react-dialog';
+import { activatable } from '@/lib/activatable';
 
 const PAGE_SIZE = 50;
 
@@ -66,7 +67,7 @@ const fmtDateTime = (d: string | null) =>
   d ? new Date(d).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
 
 function Badge({ className, children }: { className: string; children: React.ReactNode }) {
-  return <span className={`inline-block px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide border ${className}`}>{children}</span>;
+  return <span className={`inline-block px-1.5 py-0.5 rounded text-[11px] font-bold uppercase tracking-wide border ${className}`}>{children}</span>;
 }
 
 /** Compact, readable description of an issue. Every producer writes a different details_json
@@ -243,7 +244,7 @@ function IssuesTab() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
-                <tr className="text-[10px] uppercase font-bold tracking-wider text-slate-500 dark:text-slate-400">
+                <tr className="text-[11px] uppercase font-bold tracking-wider text-slate-500 dark:text-slate-400">
                   <th className="px-4 py-2">Type</th>
                   <th className="px-4 py-2 text-right">Open</th>
                   <th className="px-4 py-2 text-right">Resolved</th>
@@ -259,16 +260,16 @@ function IssuesTab() {
                   return (
                     <tr
                       key={row.issue_type}
-                      onClick={() => setFilters(f => ({ ...f, issue_type: active ? DEFAULT_ISSUE_TYPES : row.issue_type }))}
+                      {...activatable(() => setFilters(f => ({ ...f, issue_type: active ? DEFAULT_ISSUE_TYPES : row.issue_type })))}
                       className="cursor-pointer"
                     >
                       <td className={`px-4 py-2.5 ${active ? 'border-l-2 border-indigo-500' : 'border-l-2 border-transparent'}`}>
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-slate-800 dark:text-slate-200">{m.label}</span>
                           {m.selfResolves && <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-800/50">self-resolves</Badge>}
-                          {active && <span className="text-[9px] font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wide">Filtering</span>}
+                          {active && <span className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wide">Filtering</span>}
                         </div>
-                        {m.hint && <div className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5 max-w-xl">{m.hint}</div>}
+                        {m.hint && <div className="text-[11px] text-slate-400 dark:text-slate-400 mt-0.5 max-w-xl">{m.hint}</div>}
                       </td>
                       <td className="px-4 py-2.5 text-right font-bold text-slate-900 dark:text-slate-100">{fmtNum(row.open_count)}</td>
                       <td className="px-4 py-2.5 text-right text-emerald-600 dark:text-emerald-400">{fmtNum(row.resolved_count)}</td>
@@ -327,6 +328,16 @@ function IssuesTab() {
             <option value="resolved">Resolved</option>
             <option value="ignored">Ignored</option>
             <option value="">All Statuses</option>
+          </select>
+          <select
+            aria-label="ICRIS issue age"
+            value={filters.icris_buffer_state}
+            onChange={e => setFilters(f => ({ ...f, icris_buffer_state: e.target.value as '' | 'pending' | 'stuck' }))}
+            className="h-9 px-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 outline-none cursor-pointer"
+          >
+            <option value="">All ages</option>
+            <option value="pending">New (within buffer)</option>
+            <option value="stuck">Stuck backlog</option>
           </select>
           <select
             value={filters.severity}
@@ -407,7 +418,7 @@ function IssuesTab() {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
-              <tr className="text-[10px] uppercase font-bold tracking-wider text-slate-500 dark:text-slate-400">
+              <tr className="text-[11px] uppercase font-bold tracking-wider text-slate-500 dark:text-slate-400">
                 <th className="px-4 py-2">Issue</th>
                 <th className="px-4 py-2">Customer</th>
                 <th className="px-4 py-2">Detail</th>
@@ -445,7 +456,7 @@ function IssuesTab() {
                 return (
                 <tr
                   key={issue.id}
-                  onClick={() => sourceHref && navigate(sourceHref)}
+                  {...(sourceHref ? activatable(() => navigate(sourceHref!)) : {})}
                   className={`transition-colors ${sourceHref ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40' : ''}`}
                 >
                   <td className="px-4 py-3">
@@ -462,7 +473,7 @@ function IssuesTab() {
                       {issue.source_company_name || <span className="text-slate-400 italic">Not supplied</span>}
                     </div>
                     {issue.source_icris_number && (
-                      <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                         {issue.issue_type === 'crm_invalid_icris' && <span className="text-rose-500 dark:text-rose-400 not-italic font-sans font-bold uppercase tracking-wide mr-1">bad value:</span>}
                         {issue.source_icris_number}
                       </div>
@@ -471,13 +482,13 @@ function IssuesTab() {
                   <td className="px-4 py-3 text-slate-600 dark:text-slate-300 max-w-[320px]">
                     <span className="line-clamp-2">{issueDetail(issue)}</span>
                     {sourceHref && (
-                      <span className="inline-flex items-center gap-1 mt-1 text-[10px] font-bold uppercase tracking-wide text-primary">
+                      <span className="inline-flex items-center gap-1 mt-1 text-[11px] font-bold uppercase tracking-wide text-primary">
                         <ExternalLink size={10} /> View source {issue.shipment_id ? 'shipment' : 'manifest'}
                       </span>
                     )}
                   </td>
                   <td className="px-4 py-3 text-right font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
-                    {issue.revenue_at_risk > 0 ? fmt$(issue.revenue_at_risk) : <span className="text-slate-300 dark:text-slate-600 font-normal">—</span>}
+                    {issue.revenue_at_risk > 0 ? fmt$(issue.revenue_at_risk) : <span className="text-slate-300 dark:text-slate-400 font-normal">—</span>}
                   </td>
                   <td className="px-4 py-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">{fmtDateTime(issue.last_seen_at)}</td>
                   <td className="px-4 py-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
@@ -486,7 +497,7 @@ function IssuesTab() {
                         {issue.issue_type !== 'crm_manual_link_preserved' && (
                           <button
                             onClick={() => setFixTarget(issue)}
-                            className="px-2 py-1 rounded border border-indigo-200 dark:border-indigo-800/50 text-indigo-700 dark:text-indigo-400 font-bold text-[10px] uppercase tracking-wide"
+                            className="px-2 py-1 rounded border border-indigo-200 dark:border-indigo-800/50 text-indigo-700 dark:text-indigo-400 font-bold text-[11px] uppercase tracking-wide"
                           >
                             Fix
                           </button>
@@ -494,14 +505,14 @@ function IssuesTab() {
                         <button
                           onClick={() => patchOne.mutate({ id: issue.id, status: 'resolved' })}
                           disabled={patchOne.isPending}
-                          className="px-2 py-1 rounded border border-emerald-200 dark:border-emerald-800/50 text-emerald-700 dark:text-emerald-400 font-bold text-[10px] uppercase tracking-wide disabled:opacity-40"
+                          className="px-2 py-1 rounded border border-emerald-200 dark:border-emerald-800/50 text-emerald-700 dark:text-emerald-400 font-bold text-[11px] uppercase tracking-wide disabled:opacity-40"
                         >
                           Resolve
                         </button>
                         <button
                           onClick={() => patchOne.mutate({ id: issue.id, status: 'ignored' })}
                           disabled={patchOne.isPending}
-                          className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-[10px] uppercase tracking-wide disabled:opacity-40"
+                          className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-[11px] uppercase tracking-wide disabled:opacity-40"
                         >
                           Ignore
                         </button>
@@ -510,7 +521,7 @@ function IssuesTab() {
                       <button
                         onClick={() => patchOne.mutate({ id: issue.id, status: 'open' })}
                         disabled={patchOne.isPending}
-                        className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 font-bold text-[10px] uppercase tracking-wide disabled:opacity-40"
+                        className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 font-bold text-[11px] uppercase tracking-wide disabled:opacity-40"
                       >
                         Reopen
                       </button>
@@ -857,7 +868,7 @@ function MergeTab() {
 
             <div className="hidden sm:flex flex-col items-center justify-center px-3 shrink-0">
               <ArrowRight className="text-slate-400" size={18} />
-              <span className="text-[10px] uppercase font-bold mt-1 tracking-wider text-slate-500">Merge Into</span>
+              <span className="text-[11px] uppercase font-bold mt-1 tracking-wider text-slate-500">Merge Into</span>
             </div>
 
             <div className="flex-1 min-w-0 sm:text-right border-t border-dashed border-slate-200 dark:border-slate-800 sm:border-0 pt-3 sm:pt-0">
@@ -1097,7 +1108,7 @@ function NotInMasterTab() {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
-              <tr className="text-[10px] uppercase font-bold tracking-wider text-slate-500 dark:text-slate-400">
+              <tr className="text-[11px] uppercase font-bold tracking-wider text-slate-500 dark:text-slate-400">
                 <th className="px-4 py-2 w-8">
                   <input type="checkbox" checked={allOnPageSelected} onChange={toggleSelectAll} disabled={items.length === 0} className="cursor-pointer" />
                 </th>
@@ -1131,7 +1142,7 @@ function NotInMasterTab() {
               ) : items.map(c => (
                 <tr
                   key={c.company_id}
-                  onClick={() => navigate(`/app/customers/${c.company_id}`)}
+                  {...activatable(() => navigate(`/app/customers/${c.company_id}`))}
                   className={`cursor-pointer transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40 ${selected.has(c.company_id) ? 'bg-indigo-50/60 dark:bg-indigo-900/10' : ''}`}
                 >
                   <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
@@ -1147,7 +1158,7 @@ function NotInMasterTab() {
                   <td className="px-4 py-3 text-right whitespace-nowrap" onClick={e => e.stopPropagation()}>
                     <button
                       onClick={() => { setMergeError(null); setMergeSources([{ id: c.company_id, name: c.company_name }]); setMergeTarget(null); }}
-                      className="px-2 py-1 rounded border border-indigo-200 dark:border-indigo-800/50 text-indigo-700 dark:text-indigo-400 font-bold text-[10px] uppercase tracking-wide"
+                      className="px-2 py-1 rounded border border-indigo-200 dark:border-indigo-800/50 text-indigo-700 dark:text-indigo-400 font-bold text-[11px] uppercase tracking-wide"
                     >
                       Merge
                     </button>
@@ -1269,7 +1280,7 @@ function ResolutionLogTab() {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
-              <tr className="text-[10px] uppercase font-bold tracking-wider text-slate-500 dark:text-slate-400">
+              <tr className="text-[11px] uppercase font-bold tracking-wider text-slate-500 dark:text-slate-400">
                 <th className="px-4 py-2">Issue</th>
                 <th className="px-4 py-2">Before</th>
                 <th className="px-4 py-2">After</th>
@@ -1305,14 +1316,14 @@ function ResolutionLogTab() {
                     <td className="px-4 py-3 font-bold text-slate-800 dark:text-slate-200">{meta(row.issue_type).label}</td>
                     <td className="px-4 py-3 text-slate-500 dark:text-slate-400">
                       <div>{row.before_company_name || <span className="italic text-slate-400">Not supplied</span>}</div>
-                      {row.before_icris && <div className="font-mono text-[10px] mt-0.5">{row.before_icris}</div>}
+                      {row.before_icris && <div className="font-mono text-[11px] mt-0.5">{row.before_icris}</div>}
                     </td>
                     <td className="px-4 py-3 text-slate-800 dark:text-slate-200">
                       <div className="flex items-center gap-1.5">
                         {row.after_company_name || <span className="italic text-slate-400">—</span>}
                         {row.after_is_provisional && <Badge className="bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700">provisional</Badge>}
                       </div>
-                      {row.after_icris && <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">{row.after_icris}</div>}
+                      {row.after_icris && <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{row.after_icris}</div>}
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <Badge className={auto
@@ -1385,7 +1396,7 @@ export default function DataQuality() {
                 <t.icon size={14} />
                 {t.label}
                 {t.count !== undefined && (
-                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                  <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-extrabold ${
                     active ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
                   }`}>{fmtNum(t.count)}</span>
                 )}

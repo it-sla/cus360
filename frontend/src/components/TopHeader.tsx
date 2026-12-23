@@ -31,7 +31,7 @@ export default function TopHeader() {
             className="w-full bg-white/5 border border-blue-700/40 rounded-md py-1.5 pl-8 pr-10 text-xs text-white placeholder:text-blue-300/40 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer hover:bg-white/10 transition-all"
           />
           <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none">
-            <kbd className="px-1 py-0.5 bg-white/10 border border-white/10 rounded text-[10px] text-blue-300/60 font-mono">⌘K</kbd>
+            <kbd className="px-1 py-0.5 bg-white/10 border border-white/10 rounded text-[11px] text-blue-300/60 font-mono">⌘K</kbd>
           </div>
         </div>
       </div>
@@ -43,7 +43,7 @@ export default function TopHeader() {
           <span className="text-blue-200/80 font-semibold">Administrator</span>
         </div>
         <div className="flex items-center gap-1.5 bg-blue-700/60 hover:bg-blue-700 text-white px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors">
-          <div className="w-5 h-5 bg-blue-600 rounded-full flex items-center justify-center text-[10px] font-bold">S</div>
+          <div className="w-5 h-5 bg-blue-600 rounded-full flex items-center justify-center text-[11px] font-bold">S</div>
           <span className="hidden sm:inline">Sys Admin</span>
         </div>
       </div>

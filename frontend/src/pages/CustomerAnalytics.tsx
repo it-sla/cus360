@@ -11,6 +11,7 @@ import {
 import { KpiCard } from '@/components/KpiCard';
 import { FilterSelect, DateRangeControl, CompareModeSelect, fmtShortDate } from '@/components/AnalyticsFilterBar';
 import { useTheme } from '@/theme';
+import { activatable } from '@/lib/activatable';
 
 function ChartWrapper({ title, children }: { title: string, children: React.ReactNode }) {
   return (
@@ -119,11 +120,15 @@ export default function CustomerAnalytics() {
     // as Dormant (which previously made Dormant exceed Total, two different queries never
     // agreeing) or omitted from Total (undercounting who's actually being tracked here).
     const everShippedCount = all.filter((c:any) => c.everShipped).length;
-    const activeCount = all.filter((c:any) => c.revenue > 0).length;
+    // Same definitions as Executive Overview: active = shipped in the period (billed or not),
+    // reactivated = the server's >6-month-gap list.
+    const activeCount = all.filter((c:any) => c.shipments > 0).length;
+    const reactivatedIds = new Set((d.kpi_cards?.reactivated_customers?.list || []).map((c:any) => c.company_id));
     const dormantCount = all.filter((c:any) => c.everShipped && c.health === 'Dormant').length;
     
     const newCount = all.filter((c:any) => c.isNew).length;
-    const reactivatedCount = all.filter((c:any) => c.revenue > 0 && c.prevRevenue === 0 && !c.isNew).length;
+    all = all.map((c:any) => ({ ...c, isReactivated: reactivatedIds.has(c.company_id) }));
+    const reactivatedCount = all.filter((c:any) => c.isReactivated).length;
 
     const revTotal = all.reduce((sum: number, c: any) => sum + c.revenue, 0);
     const shipTotal = all.reduce((sum: number, c: any) => sum + c.shipments, 0);
@@ -171,7 +176,7 @@ export default function CustomerAnalytics() {
       largestCustomer: sortedByRev[0] || null,
     };
 
-    const reactivatedList = all.filter((c:any) => !c.isNew && c.prevRevenue === 0 && c.revenue > 0).sort((a:any, b:any) => b.revenue - a.revenue).slice(0, 20);
+    const reactivatedList = all.filter((c:any) => c.isReactivated).sort((a:any, b:any) => b.revenue - a.revenue).slice(0, 20);
     const lapsedList = all.filter((c:any) => c.prevRevenue > 0 && c.revenue === 0).sort((a:any, b:any) => b.prevRevenue - a.prevRevenue).slice(0, 20);
 
     const gainers = all.filter((c:any) => c.revChange > 0 && c.prevRevenue > 0).sort((a:any, b:any) => b.revChange - a.revChange);
@@ -239,7 +244,7 @@ export default function CustomerAnalytics() {
           Customer: c.company_name, ICRIS: c.icris_number ?? '', Segment: c.segment, AE: c.ae_code ?? '',
           'Prev Revenue': c.prevRevenue, 'Current Revenue': c.revenue, Change: c.revChange, 'Growth %': c.growth / 100,
           'Prev Shipments': c.prevShipments, Shipments: c.shipments, Pieces: c.pieces, Health: c.health,
-          New: c.isNew ? 'Yes' : 'No', Reactivated: (!c.isNew && c.prevRevenue === 0 && c.revenue > 0) ? 'Yes' : 'No',
+          New: c.isNew ? 'Yes' : 'No', Reactivated: c.isReactivated ? 'Yes' : 'No',
         })),
         formats: { ...money, 'Growth %': 'signedPercent' },
       },
@@ -304,11 +309,11 @@ export default function CustomerAnalytics() {
 
       {/* KPI CARDS */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        <KpiCard title="Total Customers" value={everShippedCount} icon={Users} className="p-3 border-t-2 border-t-zinc-50" />
-        <KpiCard title="Active Customers" value={activeCount} icon={Users} className="p-3 border-t-2 border-t-blue-500" />
-        <KpiCard title="Dormant Customers" value={dormantCount} icon={AlertTriangle} className="p-3 border-t-2 border-t-amber-500" />
-        <KpiCard title="New Customers" value={newCount} icon={ArrowUpRight} className="p-3 border-t-2 border-t-sky-500" />
-        <KpiCard title="Reactivated" value={reactivatedCount} icon={ArrowUpRight} className="p-3 border-t-2 border-t-indigo-500" />
+        <KpiCard title="Total Customers" value={everShippedCount} icon={Users} className="p-3" />
+        <KpiCard title="Active Customers" value={activeCount} icon={Users} className="p-3" />
+        <KpiCard title="Dormant Customers" value={dormantCount} icon={AlertTriangle} className="p-3" />
+        <KpiCard title="New Customers" value={newCount} icon={ArrowUpRight} className="p-3" />
+        <KpiCard title="Reactivated" value={reactivatedCount} icon={ArrowUpRight} className="p-3" />
       </div>
 
       {/* ALL CUSTOMERS TABLE */}
@@ -342,12 +347,12 @@ export default function CustomerAnalytics() {
             </thead>
             <tbody className="divide-y divide-[#E2E8F0]">
               {(showAllCustomers ? sortedAllCustomers : sortedAllCustomers.slice(0, 10)).map((c: any, i: number) => (
-                <tr key={i} className="cursor-pointer" onClick={() => navigate(`/app/customers/${c.company_id}`)}>
+                <tr key={i} className="cursor-pointer" {...activatable(() => navigate(`/app/customers/${c.company_id}`))}>
                   <td className="px-4 py-3 font-medium text-slate-800 max-w-[200px] truncate" title={c.company_name}>
                     {c.company_name}
                   </td>
                   <td className="px-4 py-3">
-                    <span className="bg-slate-100 px-2 py-0.5 rounded text-[10px] text-slate-600 font-medium truncate max-w-[120px] inline-block" title={c.segment}>{c.segment}</span>
+                    <span className="bg-slate-100 px-2 py-0.5 rounded text-[11px] text-slate-600 font-medium truncate max-w-[120px] inline-block" title={c.segment}>{c.segment}</span>
                   </td>
                   <td className="px-4 py-3 text-slate-500">{c.ae_code || '—'}</td>
                   <td className="px-4 py-3 text-right text-slate-500">{fmt$(c.prevRevenue)}</td>
@@ -384,7 +389,7 @@ export default function CustomerAnalytics() {
         <div className="bg-white rounded-[16px] border border-[#E2E8F0] shadow-[0_2px_4px_rgba(15,23,42,0.04)] overflow-hidden flex flex-col">
           <div className="p-5 border-b border-[#E2E8F0] flex items-center justify-between">
             <h3 className="text-sm font-bold text-slate-900 tracking-tight">Biggest Gainers</h3>
-            <span className="text-[10px] text-slate-500 font-bold bg-slate-100 px-2 py-0.5 rounded uppercase tracking-wider">{filters.compareMode === 'yoy' ? 'YoY' : 'PoP'}</span>
+            <span className="text-[11px] text-slate-500 font-bold bg-slate-100 px-2 py-0.5 rounded uppercase tracking-wider">{filters.compareMode === 'yoy' ? 'YoY' : 'PoP'}</span>
           </div>
           <div className={`overflow-x-auto flex-1 ${showAllGainers ? 'max-h-[600px] overflow-y-auto' : ''}`}>
             <table className="w-full text-left text-xs whitespace-nowrap">
@@ -402,13 +407,13 @@ export default function CustomerAnalytics() {
               </thead>
               <tbody className="divide-y divide-[#E2E8F0]">
                 {(showAllGainers ? gainers : gainers.slice(0, 10)).map((c, i) => (
-                  <tr key={i} className="cursor-pointer" onClick={() => navigate(`/app/customers/${c.company_id}`)}>
+                  <tr key={i} className="cursor-pointer" {...activatable(() => navigate(`/app/customers/${c.company_id}`))}>
                     <td className="px-4 py-3 text-center text-slate-400 font-medium">{i + 1}</td>
                     <td className="px-4 py-3 font-medium text-slate-800 max-w-[200px] truncate" title={c.company_name}>
                       {c.company_name}
                     </td>
                     <td className="px-4 py-3">
-                      <span className="bg-slate-100 px-2 py-0.5 rounded text-[10px] text-slate-600 font-medium truncate max-w-[120px] inline-block" title={c.segment}>{c.segment}</span>
+                      <span className="bg-slate-100 px-2 py-0.5 rounded text-[11px] text-slate-600 font-medium truncate max-w-[120px] inline-block" title={c.segment}>{c.segment}</span>
                     </td>
                     <td className="px-4 py-3 text-right text-slate-500">{fmt$(c.prevRevenue)}</td>
                     <td className="px-4 py-3 text-right text-slate-800 font-bold">{fmt$(c.revenue)}</td>
@@ -437,7 +442,7 @@ export default function CustomerAnalytics() {
         <div className="bg-white rounded-[16px] border border-[#E2E8F0] shadow-[0_2px_4px_rgba(15,23,42,0.04)] overflow-hidden flex flex-col">
           <div className="p-5 border-b border-[#E2E8F0] flex items-center justify-between">
             <h3 className="text-sm font-bold text-slate-900 tracking-tight">Biggest Decliners</h3>
-            <span className="text-[10px] text-slate-500 font-bold bg-slate-100 px-2 py-0.5 rounded uppercase tracking-wider">{filters.compareMode === 'yoy' ? 'YoY' : 'PoP'}</span>
+            <span className="text-[11px] text-slate-500 font-bold bg-slate-100 px-2 py-0.5 rounded uppercase tracking-wider">{filters.compareMode === 'yoy' ? 'YoY' : 'PoP'}</span>
           </div>
           <div className={`overflow-x-auto flex-1 ${showAllDecliners ? 'max-h-[600px] overflow-y-auto' : ''}`}>
             <table className="w-full text-left text-xs whitespace-nowrap">
@@ -455,13 +460,13 @@ export default function CustomerAnalytics() {
               </thead>
               <tbody className="divide-y divide-[#E2E8F0]">
                 {(showAllDecliners ? decliners : decliners.slice(0, 10)).map((c, i) => (
-                  <tr key={i} className="cursor-pointer" onClick={() => navigate(`/app/customers/${c.company_id}`)}>
+                  <tr key={i} className="cursor-pointer" {...activatable(() => navigate(`/app/customers/${c.company_id}`))}>
                     <td className="px-4 py-3 text-center text-slate-400 font-medium">{i + 1}</td>
                     <td className="px-4 py-3 font-medium text-slate-800 max-w-[200px] truncate" title={c.company_name}>
                       {c.company_name}
                     </td>
                     <td className="px-4 py-3">
-                      <span className="bg-slate-100 px-2 py-0.5 rounded text-[10px] text-slate-600 font-medium truncate max-w-[120px] inline-block" title={c.segment}>{c.segment}</span>
+                      <span className="bg-slate-100 px-2 py-0.5 rounded text-[11px] text-slate-600 font-medium truncate max-w-[120px] inline-block" title={c.segment}>{c.segment}</span>
                     </td>
                     <td className="px-4 py-3 text-right text-slate-500">{fmt$(c.prevRevenue)}</td>
                     <td className="px-4 py-3 text-right text-slate-800 font-bold">{fmt$(c.revenue)}</td>
@@ -492,7 +497,7 @@ export default function CustomerAnalytics() {
       <div className="bg-white rounded-[16px] border border-[#E2E8F0] shadow-[0_2px_4px_rgba(15,23,42,0.04)] overflow-hidden flex flex-col">
         <div className="p-5 border-b border-[#E2E8F0] flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-900 tracking-tight">Performance By Segment</h3>
-          <span className="text-[10px] text-slate-500 font-bold bg-slate-100 px-2 py-0.5 rounded uppercase tracking-wider">{filters.compareMode === 'yoy' ? 'YoY' : 'PoP'}</span>
+          <span className="text-[11px] text-slate-500 font-bold bg-slate-100 px-2 py-0.5 rounded uppercase tracking-wider">{filters.compareMode === 'yoy' ? 'YoY' : 'PoP'}</span>
         </div>
         <div className="overflow-x-auto flex-1">
           <table className="w-full text-left text-xs whitespace-nowrap">
@@ -542,7 +547,7 @@ export default function CustomerAnalytics() {
       {/* CHARTS ROW */}
       <div className="grid grid-cols-1 2xl:grid-cols-2 gap-6 mt-6">
         <ChartWrapper title="Revenue Comparison Trend">
-          <p className="text-[10px] text-slate-400 font-medium -mt-3 mb-2">
+          <p className="text-[11px] text-slate-400 font-medium -mt-3 mb-2">
             {trendDateRange
               ? `This period (${fmtShortDate(trendDateRange.from)} – ${fmtShortDate(trendDateRange.to)}) vs prior period, day by day, matched by position in the range.`
               : 'Day-by-day revenue, this period vs the prior comparable period.'}
@@ -562,7 +567,7 @@ export default function CustomerAnalytics() {
               },
               legend: { bottom: 0, icon: 'circle', textStyle: { fontSize: 11, color: chartPalette.axisLabel } },
               grid: { left: '3%', right: '4%', bottom: '15%', containLabel: true },
-              xAxis: { type: 'category', data: trendChartData.map(g => fmtAxisDate(g.cur_date) || g.index), axisLine: { lineStyle: { color: chartPalette.axisLine } }, axisLabel: { fontSize: 10, color: chartPalette.axisLabel } },
+              xAxis: { type: 'category', data: trendChartData.map(g => fmtAxisDate(g.cur_date) || g.index), axisLine: { lineStyle: { color: chartPalette.axisLine } }, axisLabel: { fontSize: 11, color: chartPalette.axisLabel } },
               yAxis: { type: 'value', splitLine: { lineStyle: { type: 'dashed', color: chartPalette.splitLine } }, axisLabel: { formatter: (v: number) => fmt$(v), color: chartPalette.axisLabel } },
               color: ['#0ea5e9', '#94a3b8'],
               series: [
@@ -575,7 +580,7 @@ export default function CustomerAnalytics() {
         </ChartWrapper>
 
         <ChartWrapper title="Shipment Comparison Trend">
-          <p className="text-[10px] text-slate-400 font-medium -mt-3 mb-2">
+          <p className="text-[11px] text-slate-400 font-medium -mt-3 mb-2">
             {trendDateRange
               ? `This period (${fmtShortDate(trendDateRange.from)} – ${fmtShortDate(trendDateRange.to)}) vs prior period, day by day, matched by position in the range.`
               : 'Day-by-day shipment count, this period vs the prior comparable period.'}
@@ -595,7 +600,7 @@ export default function CustomerAnalytics() {
               },
               legend: { bottom: 0, icon: 'circle', textStyle: { fontSize: 11, color: chartPalette.axisLabel } },
               grid: { left: '3%', right: '4%', bottom: '15%', containLabel: true },
-              xAxis: { type: 'category', data: trendChartData.map(g => fmtAxisDate(g.cur_date) || g.index), axisLine: { lineStyle: { color: chartPalette.axisLine } }, axisLabel: { fontSize: 10, color: chartPalette.axisLabel } },
+              xAxis: { type: 'category', data: trendChartData.map(g => fmtAxisDate(g.cur_date) || g.index), axisLine: { lineStyle: { color: chartPalette.axisLine } }, axisLabel: { fontSize: 11, color: chartPalette.axisLabel } },
               yAxis: { type: 'value', splitLine: { lineStyle: { type: 'dashed', color: chartPalette.splitLine } }, axisLabel: { color: chartPalette.axisLabel } },
               color: ['#10b981', '#94a3b8'],
               series: [

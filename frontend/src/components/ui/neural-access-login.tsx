@@ -33,8 +33,8 @@ export function NeuralAccessShell({ subtitle, children }: { subtitle?: string; c
                 }
 
                 const speed = (index + 1) * 20;
-                blob.style.marginLeft = `${x * speed}px`;
-                blob.style.marginTop = `${y * speed}px`;
+                blob.style.translate = `${x * speed}px ${y * speed}px`;
+                
             });
         };
 
@@ -71,7 +71,7 @@ export function NeuralAccessShell({ subtitle, children }: { subtitle?: string; c
           filter: blur(20px);
           animation: float 20s infinite alternate ease-in-out;
           box-shadow: inset -10px -10px 20px rgba(0, 0, 0, 0.5), 10px 10px 30px rgba(255, 255, 255, 0.14);
-          transition: margin 0.1s ease-out;
+          transition: translate 0.1s ease-out;
         }
 
         @keyframes float {
@@ -152,15 +152,17 @@ export function NeuralAccessShell({ subtitle, children }: { subtitle?: string; c
           position: absolute;
           bottom: 0;
           left: 0;
-          width: 0%;
+          width: 100%;
           height: 2px;
           background: #e5e7eb;
-          transition: width 0.6s cubic-bezier(0.2, 1, 0.3, 1);
+          transform: scaleX(0);
+          transform-origin: left;
+          transition: transform 0.6s cubic-bezier(0.2, 1, 0.3, 1);
           box-shadow: 0 0 15px #e5e7eb;
         }
 
         .form-group input:focus + .input-glow {
-          width: 100%;
+          transform: scaleX(1);
         }
 
         .submit-wrap {
@@ -201,7 +203,7 @@ export function NeuralAccessShell({ subtitle, children }: { subtitle?: string; c
           transform: scale(1);
           z-index: 1;
           border-radius: 50px;
-          transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+          transition: all 0.5s cubic-bezier(0.2, 1, 0.3, 1);
         }
 
         .submit-wrap:hover .mercury-drop {
