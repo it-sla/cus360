@@ -7,7 +7,7 @@ services:
 
   backend:
     ports: !override
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:8360:8000"
     # No --reload on the server. The reloader watches the whole bind-mounted /app
     # tree, so any file sync restarts uvicorn and every in-flight request 502s
     # through nginx until it comes back up.

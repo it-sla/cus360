@@ -125,7 +125,7 @@ case "$command" in
     printf 'Forwarding frontend, API, pgAdmin, and PostgreSQL. Press Ctrl-C to close.\n'
     ssh -N \
       -L 5173:127.0.0.1:5173 \
-      -L 8000:127.0.0.1:8000 \
+      -L 8000:127.0.0.1:8360 \
       -L 5050:127.0.0.1:5051 \
       -L 5432:127.0.0.1:5432 \
       "$REMOTE_HOST"
