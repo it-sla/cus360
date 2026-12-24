@@ -310,7 +310,7 @@ export default function MasterAirWaybills() {
             onClick={() => openedViaDeepLink ? navigate(-1) : setSelectedMawbId(null)}
             className="fixed inset-0 bg-slate-900/30 backdrop-blur-xs z-40 transition-opacity"
           />
-          <div className="fixed inset-y-0 right-0 z-50 w-[720px] max-w-full bg-white dark:bg-slate-900/50 border-l border-slate-200 dark:border-slate-800 flex flex-col shadow-2xl animate-in slide-in-from-right duration-200">
+          <div className="fixed inset-y-0 right-0 z-50 w-[960px] max-w-full bg-white dark:bg-slate-900/50 border-l border-slate-200 dark:border-slate-800 flex flex-col shadow-2xl animate-in slide-in-from-right duration-200">
             <MawbDetailDrawer
               mawbId={selectedMawbId}
               onClose={() => openedViaDeepLink ? navigate(-1) : setSelectedMawbId(null)}
@@ -552,7 +552,8 @@ function MawbDetailDrawer({ mawbId, onClose }: { mawbId: string, onClose: () => 
                     <th className="px-3 py-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase">Dest</th>
                     <th className="px-3 py-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase text-right">Pcs</th>
                     <th className="px-3 py-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase text-right">Weight</th>
-                    <th className="px-3 py-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase text-right">Revenue</th>
+                    <th className="px-3 py-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase text-right">Bill Amount</th>
+                    {showPnl && <th className="px-3 py-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase text-right">UPS Bill</th>}
                     {showPnl && <th className="px-3 py-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase text-right">Profit / Loss</th>}
                   </tr>
                 </thead>
@@ -593,23 +594,25 @@ function MawbDetailDrawer({ mawbId, onClose }: { mawbId: string, onClose: () => 
                         {s.weight ? fmtWeight(s.weight) : '—'}
                       </td>
                       <td className="px-3 py-2 text-right font-medium whitespace-nowrap">
-                        {awaitingBill(s.pay_term, s.revenue) ? <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">Awaiting</span> : s.revenue > 0 ? <span className="text-emerald-600 dark:text-emerald-400">{fmt$(s.revenue)}</span> : <span className="text-slate-400 dark:text-slate-400">—</span>}
+                        {showPnl && s.pnl_bill_amount != null ? <span className="text-emerald-600 dark:text-emerald-400">{fmt$(Number(s.pnl_bill_amount))}</span> : awaitingBill(s.pay_term, s.revenue) ? <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">Awaiting</span> : s.revenue > 0 ? <span className="text-emerald-600 dark:text-emerald-400">{fmt$(s.revenue)}</span> : <span className="text-slate-400 dark:text-slate-400">—</span>}
                       </td>
                       {showPnl && (
-                        <td className="px-3 py-2 text-right whitespace-nowrap">
-                          {s.pnl_ups_bill_amount != null && s.pnl_profit_loss != null ? (
-                            <>
-                              <div className={`font-semibold ${Number(s.pnl_profit_loss) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>{fmt$(Number(s.pnl_profit_loss))}</div>
-                              <div className="text-[11px] text-slate-400 dark:text-slate-400">UPS {fmt$(Number(s.pnl_ups_bill_amount))}</div>
-                            </>
-                          ) : <span className="text-slate-400 dark:text-slate-400">—</span>}
-                        </td>
+                        <>
+                          <td className="px-3 py-2 text-right whitespace-nowrap text-slate-700 dark:text-slate-300 font-medium">
+                            {s.pnl_ups_bill_amount != null ? fmt$(Number(s.pnl_ups_bill_amount)) : '—'}
+                          </td>
+                          <td className="px-3 py-2 text-right whitespace-nowrap">
+                            {s.pnl_profit_loss != null
+                              ? <span className={`font-semibold ${Number(s.pnl_profit_loss) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>{fmt$(Number(s.pnl_profit_loss))}</span>
+                              : <span className="text-slate-400 dark:text-slate-400">—</span>}
+                          </td>
+                        </>
                       )}
                     </tr>
                   ))}
                   {filteredShipments.length === 0 && (
                     <tr>
-                      <td colSpan={showPnl ? 7 : 6} className="px-3 py-6 text-center text-slate-400 dark:text-slate-400 italic">
+                      <td colSpan={showPnl ? 8 : 6} className="px-3 py-6 text-center text-slate-400 dark:text-slate-400 italic">
                         {hawbSearch ? 'No HAWBs match your search' : 'No shipments attached'}
                       </td>
                     </tr>
