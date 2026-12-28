@@ -502,6 +502,18 @@ def parse_wins(html,base_url=''):
         out.append(item)
     return out
 
+CUSTOMER_INFO_HEADERS=['Sno','Company Name','Icris','Last Shipment','Type','User','Win','Owner Name','Owner Address','Phone/Mobine','Email']
+def parse_customer_info(html):
+    """CRM_Customer_Info.aspx (customer list). `Phone/Mobine` is the source's spelling."""
+    pos,data_rows=_split_table_rows(document(html),CUSTOMER_INFO_HEADERS)
+    out=[]
+    for row in data_rows:
+        values=cells(row)
+        if not values or max(pos.values())>=len(values):continue
+        item={key:' '.join(values[pos[h]].split()) for key,h in (('icris','Icris'),('last_shipment','Last Shipment'),('company_name','Company Name'),('owner_name','Owner Name'),('address','Owner Address'),('phone','Phone/Mobine'),('email','Email'))}
+        if item['icris']:out.append(item)
+    return out
+
 _UPS_NUMERIC={'Wt(KG)','Pcs','Bill Amount','UPS Discount%','UPS BillAmt','Profit/Loss'}
 def parse_ups_detail(html):
     """Per-shipment UPS profit/loss grid (S_MenifestPrevUPS.aspx?ID=n).

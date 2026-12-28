@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     crm_daily_call_logs_url: str = ""
     crm_win_url: str = ""
     crm_supervisor_url: str = ""
+    crm_customer_info_url: str = ""
     crm_pipeline_lookahead_days: int = 180
     crm_pipeline_lookback_days: int = 90
     crm_pipeline_schedule_cron: str = "15 6,12,18 * * *"
@@ -40,6 +41,7 @@ class Settings(BaseSettings):
     crm_daily_call_logs_schedule_lookback_days: int = 7
     crm_win_schedule_cron: str = "50 6,12,18 * * *"
     crm_targets_schedule_cron: str = "55 * * * *"
+    crm_customer_info_schedule_cron: str = "5 7,13,19 * * *"
     crm_username: SecretStr = SecretStr("")
     crm_password: SecretStr = SecretStr("")
     crm_allowed_hosts: str = ""

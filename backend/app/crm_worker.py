@@ -176,7 +176,7 @@ def run_once():
     if run_id:discover_run(run_id);return True
     item_id=claim_item()
     if item_id:process_item(item_id);finalize_runs();return True
-    finalize_runs();recover_backfill_orchestration();check_auto_schedule();check_reconcile_schedule();check_pipeline_auto_schedule();check_pnl_auto_schedule();check_daily_call_logs_auto_schedule();check_wins_auto_schedule();check_targets_auto_schedule();check_tier_alert_email_schedule();check_immediate_tier_breach_schedule();check_weekly_report_schedule();heartbeat();return False
+    finalize_runs();recover_backfill_orchestration();check_auto_schedule();check_reconcile_schedule();check_pipeline_auto_schedule();check_pnl_auto_schedule();check_daily_call_logs_auto_schedule();check_wins_auto_schedule();check_targets_auto_schedule();check_customer_info_auto_schedule();check_tier_alert_email_schedule();check_immediate_tier_breach_schedule();check_weekly_report_schedule();heartbeat();return False
 def recover_backfill_orchestration():
     db=SessionLocal()
     try:
@@ -505,6 +505,33 @@ def check_targets_auto_schedule():
             emit('targets_sync_scheduled',stage='targets_schedule',result='synced')
         except (ConnectorError,CrmParseError) as exc:
             db.rollback();emit('targets_sync_failed',stage='targets_schedule',result=type(exc).__name__,error=str(exc)[:200])
+        finally:connector.close()
+    finally:db.close()
+def check_customer_info_auto_schedule():
+    """Fill blank company contact details from the CRM customer list (CRM_Customer_Info.aspx)."""
+    if not settings.crm_scraper_enabled or not settings.crm_customer_info_url or not settings.crm_customer_info_schedule_cron:return
+    db=SessionLocal()
+    try:
+        state=db.scalar(select(CrmSyncState).where(CrmSyncState.entity_type=='customer_info_auto_schedule'))
+        last_run=(state.cursor_json or {}).get('last_run_at') if state else None
+        now_dt=datetime.utcnow()
+        if last_run:
+            try:last_dt=datetime.fromisoformat(last_run)
+            except(ValueError,TypeError):last_dt=None
+            if last_dt and (now_dt-last_dt).total_seconds()<300:return
+        if not _cron_matches(now_dt,settings.crm_customer_info_schedule_cron):return
+        from .crm_connector import CrmSessionManager,ConnectorError
+        from .crm_parser import parse_customer_info,CrmParseError
+        from .crm_sync import sync_customer_contacts
+        connector=CrmSessionManager()
+        try:
+            stats=sync_customer_contacts(db,parse_customer_info(connector.customer_info()))
+            if not state:state=CrmSyncState(entity_type='customer_info_auto_schedule',cursor_json={});db.add(state)
+            state.cursor_json={'last_run_at':now_dt.isoformat(),**stats};state.updated_at=now()
+            db.commit()
+            emit('customer_info_sync_scheduled',stage='customer_info_schedule',result='synced',updated=stats['companies_updated'],combined=len(stats['combined']),total_rows=stats['total_rows'])
+        except (ConnectorError,CrmParseError) as exc:
+            db.rollback();emit('customer_info_sync_failed',stage='customer_info_schedule',result=type(exc).__name__,error=str(exc)[:200])
         finally:connector.close()
     finally:db.close()
 def main():

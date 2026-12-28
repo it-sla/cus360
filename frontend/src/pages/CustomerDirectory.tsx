@@ -118,7 +118,10 @@ export default function CustomerDirectory() {
       rows: items.map((c: any) => ({
         Company: c.company_name || 'Unlinked Shipments',
         ICRIS: c.icris_number || '',
-        Country: c.country || 'Unknown',
+        'Owner name': c.owner_name || '',
+        Phone: c.phone || '',
+        Email: c.email || '',
+        Address: c.address || '',
         Revenue: c.revenue || 0,
         AWBs: c.shipment_count || 0,
         'Weight (kg)': c.total_weight || 0,

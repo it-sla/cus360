@@ -188,6 +188,14 @@ class CrmSessionManager:
         response_text=self.request('GET',url).text
         self._snapshot_list('supervisor',response_text)
         return response_text
+    def customer_info(self):
+        """CRM_Customer_Info.aspx — the default view lists every customer, so a plain GET is enough."""
+        if not settings.crm_customer_info_url:raise ConnectorError('CRM customer info URL is not configured')
+        url=settings.crm_customer_info_url
+        self._validate(url)
+        response_text=self.request('GET',url).text
+        self._snapshot_list('customer_info',response_text)
+        return response_text
     def ups_detail(self,record_id):
         template=settings.crm_ups_detail_url_template
         if not template:raise ConnectorError('CRM UPS detail URL is not configured')

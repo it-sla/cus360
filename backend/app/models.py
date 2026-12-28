@@ -60,6 +60,7 @@ class Company(UUIDPK, Timestamps, Base):
     company_name: Mapped[str]=mapped_column(String, nullable=False, index=True)
     normalized_name: Mapped[str]=mapped_column(String, nullable=False, index=True)
     legal_name: Mapped[str|None]=mapped_column(String)
+    owner_name: Mapped[str|None]=mapped_column(String)
     phone: Mapped[str|None]=mapped_column(String, index=True)
     email: Mapped[str|None]=mapped_column(String, index=True)
     address: Mapped[str|None]=mapped_column(Text)

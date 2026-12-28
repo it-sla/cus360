@@ -5,7 +5,7 @@ import {
   ArrowLeft, Download, Save, Loader2, CheckCircle2, Truck,
   BarChart3, Activity, Settings, PhoneCall,
   Mail, Phone, MapPin, Calendar, Hash, Building2, UserCog,
-  FileText, Upload, Trash2, File as FileIcon, UploadCloud, Edit2, X, Check
+  FileText, Upload, Trash2, File as FileIcon, UploadCloud, Edit2, X, Check, UserRound
 } from 'lucide-react';
 import ReactECharts from 'echarts-for-react';
 import { api, type CompanyDetail, type CompanyShipment, type ActivityLog, type CallLog } from '../api';
@@ -207,6 +207,7 @@ function OverviewTab({ company }: { company: CompanyDetail }) {
         </SectionCard>
 
         <SectionCard title="Contact Details">
+          <InfoRow icon={UserRound} label="Owner name" value={company.owner_name}   />
           <InfoRow icon={Mail}   label="Email"   value={company.email}          />
           <InfoRow icon={Phone}  label="Phone"   value={company.phone}          />
           <InfoRow icon={MapPin} label="Address" value={company.address}        />
@@ -773,6 +774,7 @@ function SettingsTab({ company }: { company: CompanyDetail }) {
   const [form, setForm] = useState({
     company_name:    company.company_name    || '',
     legal_name:      company.legal_name      || '',
+    owner_name:      company.owner_name      || '',
     phone:           company.phone           || '',
     email:           company.email           || '',
     address:         company.address         || '',
@@ -805,6 +807,7 @@ function SettingsTab({ company }: { company: CompanyDetail }) {
           {[
             { key: 'company_name',   label: 'Company Name',   type: 'text'  },
             { key: 'legal_name',     label: 'Legal Name',     type: 'text'  },
+            { key: 'owner_name',     label: 'Owner Name',     type: 'text'  },
             { key: 'email',          label: 'Email',          type: 'email' },
             { key: 'phone',          label: 'Phone',          type: 'tel'   },
             { key: 'pan_vat_number', label: 'PAN / VAT',      type: 'text'  },

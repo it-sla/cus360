@@ -77,8 +77,10 @@ REPEAT_RATE_SQL = """(
     FROM shipments s WHERE s.company_id = {alias}.company_id AND s.shipment_date IS NOT NULL
 )"""
 class CompanyIn(BaseModel):
+    owner_name:str|None=None
     icris_number:str; company_name:str; legal_name:str|None=None; phone:str|None=None; email:str|None=None; address:str|None=None; pan_vat_number:str|None=None; customer_type:str|None=None; status:str='active'; notes:str|None=None
 class CompanyPatch(BaseModel):
+    owner_name:str|None=None
     company_name:str|None=None; legal_name:str|None=None; phone:str|None=None; email:str|None=None; address:str|None=None; pan_vat_number:str|None=None; customer_type:str|None=None; status:str|None=None; notes:str|None=None
 class AliasIn(BaseModel): alias_name:str
 class AssignAeIn(BaseModel): ae_code: str; reason: str|None=None
@@ -545,8 +547,10 @@ def companies(
         SELECT
             v.*,
             c.customer_type,
+            c.owner_name,
             c.email,
             c.phone,
+            c.address,
             c.assigned_ae_code,
             (SELECT s.ae_code FROM shipments s WHERE s.company_id = v.company_id AND s.ae_code IS NOT NULL AND s.ae_code != '' ORDER BY s.created_at DESC LIMIT 1) AS ae_code,
             (SELECT s.import_country FROM shipments s WHERE s.company_id = v.company_id AND s.import_country IS NOT NULL AND s.import_country != '' GROUP BY s.import_country ORDER BY count(*) DESC LIMIT 1) AS country,

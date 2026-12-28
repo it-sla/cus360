@@ -1,5 +1,5 @@
 import hashlib,json,re,unicodedata
-from datetime import timedelta
+from datetime import date,timedelta
 from decimal import Decimal
 from sqlalchemy import func,select
 from sqlalchemy.exc import IntegrityError
@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from .core import settings
 from .models import *
 from .utils import normalize_icris,normalize_name,extract_icris_from_tracking
-from .crm_parser import ManifestDetail,ROW_HEADERS
+from .crm_parser import ManifestDetail,ROW_HEADERS,CrmParseError,parse_date
 
 def normalized_tracking(value):return unicodedata.normalize('NFKC',str(value or '')).strip()
 def valid_icris(value):return bool(value and len(value)<=128 and re.search(r'[A-Z0-9]',value) and not re.search(r'[\x00-\x1f\x7f]',value))
@@ -415,6 +415,47 @@ def sync_wins(db:Session,rows):
         company_name=row['Company Name'].strip()
         db.add(CrmWin(win_date=row['win_date'],company_name=company_name,normalized_company_name=normalize_name(company_name),crm_customer_id=row['crm_customer_id'] or None,ae_code=row['AE'].strip() or None,weight_kg=row['weight_kg'],revenue_usd=row['revenue_usd'],pieces=row['pieces'],category=row['Category'].strip() or None,phone=row['Phone No'].strip() or None,remarks=row['Remarks'].strip() or None,scraped_at=stamp))
     stats['inserted_count']=len(rows)
+    return stats
+
+CONTACT_FIELDS=('owner_name','phone','email','address')
+def _contact_key(field,value):
+    if field=='phone':return re.sub(r'\D','',value)[-10:]  # same number with or without +977
+    return re.sub(r'\s+','',value).casefold()
+def _usable_contact(field,value):
+    if field=='email':return re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+',value) is not None
+    if field=='phone':return re.search(r'\d',value) is not None
+    return any(ch.isalnum() for ch in value) and value.casefold() not in {'na','n/a','nil','none'}
+def _contact_values(field,value):
+    # One email cell sometimes holds two addresses.
+    parts=[p.strip('\'"<>.') for p in re.split(r'[\s,;/]+',value)] if field=='email' else [value]
+    return [p for p in parts if _usable_contact(field,p)]
+def _last_shipment(row):
+    try:return parse_date(row['last_shipment'])
+    except CrmParseError:return date.min
+def sync_customer_contacts(db:Session,rows):
+    """Fill blank company contact fields from the CRM customer list, matched by exact ICRIS.
+
+    Existing values and manually edited fields are never overwritten. When duplicate CRM rows
+    for one ICRIS differ on a field, every distinct value is kept, joined with " / ", newest
+    shipment first, and reported under `combined`."""
+    grouped={}
+    for row in sorted(rows,key=_last_shipment,reverse=True):
+        icris=normalize_icris(row['icris'])
+        if icris:grouped.setdefault(icris,[]).append(row)
+    stats={'total_rows':len(rows),'matched':0,'companies_updated':0,'filled':{f:0 for f in CONTACT_FIELDS},'combined':[]}
+    for company in db.scalars(select(Company)).all():
+        matches=grouped.get(normalize_icris(company.icris_number))
+        if not matches:continue
+        stats['matched']+=1;changed=False
+        overrides=set(company.manual_override_fields or [])
+        for field in CONTACT_FIELDS:
+            values={}
+            for row in matches:
+                for value in _contact_values(field,row[field]):values.setdefault(_contact_key(field,value),value)
+            if not values or (getattr(company,field) or '').strip() or field in overrides:continue
+            setattr(company,field,' / '.join(values.values()));stats['filled'][field]+=1;changed=True
+            if len(values)>1:stats['combined'].append({'icris':company.icris_number,'company_name':company.company_name,'field':field,'values':list(values.values())})
+        if changed:stats['companies_updated']+=1
     return stats
 
 UPS_FIELD_MAP={'Bill Amount':'pnl_bill_amount','UPS Discount%':'pnl_ups_discount_percent','UPS BillAmt':'pnl_ups_bill_amount','Profit/Loss':'pnl_profit_loss'}
