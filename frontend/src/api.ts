@@ -488,6 +488,37 @@ export interface ActivityLog {
   created_at: string;
 }
 
+export type CsTone = 'red' | 'amber' | 'green' | 'grey';
+export interface CsBox {
+  tracking: string;
+  main: boolean;
+  weight: number | string | null;
+  weight_note: string | null;
+  status: string | null;
+  issue: string | null;
+  last_scan: string | null;
+  late: boolean;
+  claim: boolean;
+  quiet: boolean;
+  tone: CsTone;
+}
+/** CS team status for an AWB. The list has the headline only; the detail adds `boxes`. */
+export interface CsStatus {
+  label: string | null;
+  tone: CsTone;
+  total: number;
+  numbered: number;
+  boxes?: CsBox[];
+}
+export interface CsSummary {
+  open_boxes: number; open_awbs: number;
+  problem_boxes: number; problem_awbs: number;
+  late_boxes: number; late_awbs: number;
+  claim_boxes: number; claim_awbs: number;
+  unlinked: number | null;
+  updated_at: string | null;
+}
+
 export interface Shipment {
   id: string;
   shipment_number: string;
@@ -515,6 +546,7 @@ export interface Shipment {
   created_at: string;
   company?: { id: string; company_name: string; icris_number: string | null; [key: string]: any } | null;
   package_count?: number;
+  cs?: CsStatus;
   [key: string]: any;
 }
 
@@ -1177,6 +1209,8 @@ export const api = {
     link.remove();
     window.URL.revokeObjectURL(url);
   },
+
+  getCsSummary: async (): Promise<CsSummary> => (await apiClient.get('/cs/summary')).data,
 
   getShipment: async (shipmentId: string): Promise<Shipment & { mawb: MawbSummary | null; packages: any[] }> => {
     const response = await apiClient.get(`/shipments/${shipmentId}`);

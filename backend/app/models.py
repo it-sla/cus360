@@ -275,6 +275,12 @@ class Package(UUIDPK, Timestamps, Base):
     length_cm: Mapped[Decimal|None]=mapped_column(Numeric(12,2)); width_cm: Mapped[Decimal|None]=mapped_column(Numeric(12,2)); height_cm: Mapped[Decimal|None]=mapped_column(Numeric(12,2)); dimensional_weight: Mapped[Decimal|None]=mapped_column(Numeric(14,3)); chargeable_weight: Mapped[Decimal|None]=mapped_column(Numeric(14,3)); barcode: Mapped[str|None]=mapped_column(String,index=True); package_status: Mapped[str|None]=mapped_column(String); remarks: Mapped[str|None]=mapped_column(Text)
     shipment: Mapped[Shipment]=relationship(back_populates="packages")
 
+class CsBoxStatus(Base):
+    """The CS tracker's status for one tracking number; replaced on every copy (cs_tracker.py)."""
+    __tablename__="cs_box_status"
+    tracking: Mapped[str]=mapped_column(String,primary_key=True); status: Mapped[str|None]=mapped_column(String); issue: Mapped[str|None]=mapped_column(String); last_scan: Mapped[date|None]=mapped_column(Date)
+    is_open: Mapped[bool]=mapped_column(Boolean); problem: Mapped[bool]=mapped_column(Boolean); claim: Mapped[bool]=mapped_column(Boolean); late: Mapped[bool]=mapped_column(Boolean)
+
 class CompanyDocument(UUIDPK, Base):
     __tablename__="company_documents"
     company_id: Mapped[uuid.UUID]=mapped_column(ForeignKey("companies.id"),index=True); title: Mapped[str]=mapped_column(String,index=True); original_file_name: Mapped[str]=mapped_column(String); stored_file_name: Mapped[str]=mapped_column(String,unique=True); relative_storage_path: Mapped[str]=mapped_column(String,unique=True)

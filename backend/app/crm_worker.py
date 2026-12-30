@@ -1,4 +1,4 @@
-import json,logging,os,random,signal,socket,time,uuid
+import imaplib,json,logging,os,random,signal,socket,time,uuid
 from datetime import datetime,timedelta,timezone
 from sqlalchemy import func,or_,select
 from sqlalchemy.exc import DBAPIError,OperationalError
@@ -176,7 +176,7 @@ def run_once():
     if run_id:discover_run(run_id);return True
     item_id=claim_item()
     if item_id:process_item(item_id);finalize_runs();return True
-    finalize_runs();recover_backfill_orchestration();check_auto_schedule();check_reconcile_schedule();check_pipeline_auto_schedule();check_pnl_auto_schedule();check_daily_call_logs_auto_schedule();check_wins_auto_schedule();check_targets_auto_schedule();check_customer_info_auto_schedule();check_tier_alert_email_schedule();check_immediate_tier_breach_schedule();check_weekly_report_schedule();heartbeat();return False
+    finalize_runs();recover_backfill_orchestration();check_auto_schedule();check_reconcile_schedule();check_pipeline_auto_schedule();check_pnl_auto_schedule();check_daily_call_logs_auto_schedule();check_wins_auto_schedule();check_targets_auto_schedule();check_customer_info_auto_schedule();check_box_schedules();check_tier_alert_email_schedule();check_immediate_tier_breach_schedule();check_weekly_report_schedule();heartbeat();return False
 def recover_backfill_orchestration():
     db=SessionLocal()
     try:
@@ -506,6 +506,25 @@ def check_targets_auto_schedule():
         except (ConnectorError,CrmParseError) as exc:
             db.rollback();emit('targets_sync_failed',stage='targets_schedule',result=type(exc).__name__,error=str(exc)[:200])
         finally:connector.close()
+    finally:db.close()
+def check_box_schedules():
+    """Box numbers from the UPS manifest emails, then each box's status from the CS tracker."""
+    from .cs_tracker import run_if_due
+    from .manifest_mailbox import MailboxError,sync_boxes
+    db=SessionLocal()
+    try:
+        now_dt=datetime.utcnow()
+        if settings.manifest_mail_password.get_secret_value() and _cron_matches(now_dt,settings.manifest_mail_schedule_cron):
+            state=db.scalar(select(CrmSyncState).where(CrmSyncState.entity_type=='manifest_mail'))
+            if not state:state=CrmSyncState(entity_type='manifest_mail');db.add(state)
+            last=(state.cursor_json or {}).get('last_run_at')
+            if not last or (now_dt-datetime.fromisoformat(last)).total_seconds()>=300:
+                # Recorded first, so a failure is not retried every loop within the same minute.
+                state.cursor_json={'last_run_at':now_dt.isoformat()};db.commit()
+                try:emit('manifest_mail_synced',stage='manifest_mail',result='synced',**sync_boxes(db))
+                except (MailboxError,OSError,imaplib.IMAP4.error) as exc:db.rollback();emit('manifest_mail_failed',stage='manifest_mail',result=type(exc).__name__)
+        result=run_if_due(db)
+        if result:emit('cs_status_sync',stage='cs_status',result=result)
     finally:db.close()
 def check_customer_info_auto_schedule():
     """Fill blank company contact details from the CRM customer list (CRM_Customer_Info.aspx)."""

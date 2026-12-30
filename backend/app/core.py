@@ -85,6 +85,18 @@ class Settings(BaseSettings):
     tier_breach_immediate_check_cron: str = "15 9 * * *"  # 3:00 PM NPT
     weekly_report_email_enabled: bool = False
     weekly_report_email_schedule_cron: str = "15 4 * * 1"  # Monday 10:00 AM NPT (UTC+5:45)
+    # Daily UPS manifest mailbox, read-only (see manifest_mailbox.py). An app password opens
+    # the whole mailbox, so it lives only in .env.
+    manifest_mail_host: str = "imap.hostinger.com"
+    manifest_mail_username: str = ""
+    manifest_mail_password: SecretStr = SecretStr("")
+    manifest_mail_senders: str = ""  # comma-separated addresses allowed to send manifests
+    # UTC, half an hour after each CRM sync: boxes can only be saved once their AWB exists.
+    manifest_mail_schedule_cron: str = "45 8,14 * * *"
+    # CS tracker, read-only (see cs_tracker.py). The password lives only in .env.
+    cs_tracker_url: str = ""
+    cs_tracker_user: str = "manager"
+    cs_tracker_password: SecretStr = SecretStr("")
     model_config = SettingsConfigDict(env_file=".env", extra="ignore",case_sensitive=False)
     @property
     def allowed_hosts(self)->set[str]:return {x.strip().lower() for x in self.crm_allowed_hosts.split(',') if x.strip()}

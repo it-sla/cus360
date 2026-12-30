@@ -23,6 +23,7 @@ from .customer_segments import recompute_customer_segments, KEY_ACCOUNT_AE_CODES
 from .tier_alerts import get_tier_shipping_gap_breaches
 from .email_notifications import send_tier_alert_digests, send_weekly_report, send_password_reset_email, send_setup_email, _smtp_configured
 from .models import *
+from . import cs_tracker
 from .utils import clean, escape_like, jsonable, normalize_icris, normalize_name
 
 log=logging.getLogger('customer360'); app=FastAPI(title='Customer 360',version='1.0.0',dependencies=[Depends(access_guard)])
@@ -1159,7 +1160,7 @@ def shipment_revenue(s)->float:
     if (s.pay_term or '').strip().upper() not in BILLABLE_PAY_TERMS:return 0.0
     return float(s.bill_amount if s.bill_amount is not None else (s.declared_value or 0))
 
-def shipment_filters(q:str|None=None,company_id:uuid.UUID|None=None,shipment_number:str|None=None,package_id:str|None=None,shipper_name:str|None=None,importer_name:str|None=None,importer_telephone:str|None=None,export_country:str|None=None,import_country:str|None=None,bill_type:str|None=None,billing_term:str|None=None,match_status:str|None=None,manifest_batch_id:uuid.UUID|None=None,min_weight:float|None=None,max_weight:float|None=None,date_from:date|None=None,date_to:date|None=None,ae_scope:str|None=Depends(get_ae_scope)):
+def shipment_filters(q:str|None=None,cs:Literal['open','problem','late','claim']|None=None,company_id:uuid.UUID|None=None,shipment_number:str|None=None,package_id:str|None=None,shipper_name:str|None=None,importer_name:str|None=None,importer_telephone:str|None=None,export_country:str|None=None,import_country:str|None=None,bill_type:str|None=None,billing_term:str|None=None,match_status:str|None=None,manifest_batch_id:uuid.UUID|None=None,min_weight:float|None=None,max_weight:float|None=None,date_from:date|None=None,date_to:date|None=None,ae_scope:str|None=Depends(get_ae_scope)):
     """Shared by the AWB list and its Excel export, so both see identical filters and the
     same AE scoping — an export can never return rows the list wouldn't."""
     stmt=select(Shipment)
@@ -1175,6 +1176,7 @@ def shipment_filters(q:str|None=None,company_id:uuid.UUID|None=None,shipment_num
     if importer_name:stmt=stmt.where(Shipment.importer_name.ilike(f'%{importer_name}%'))
     if importer_telephone:stmt=stmt.where(Shipment.importer_telephone.ilike(f'%{importer_telephone}%'))
     if package_id:stmt=stmt.where(Shipment.id.in_(select(Package.shipment_id).where(Package.package_id.ilike(f'%{package_id}%'))))
+    if cs:stmt=stmt.where(Shipment.id.in_(cs_tracker.shipments_with({'open':CsBoxStatus.is_open,'problem':CsBoxStatus.problem,'late':CsBoxStatus.late,'claim':CsBoxStatus.claim}[cs])))
     if q and q.strip():
         # The search box promises "AWB Number, Customer, Destination, Airline" — this used to
         # only actually match shipment_number/package_id, silently ignoring everything else
@@ -1203,7 +1205,8 @@ def shipment_filters(q:str|None=None,company_id:uuid.UUID|None=None,shipment_num
 def shipments(stmt=Depends(shipment_filters),limit:int=Query(50,le=200),offset:int=0,db:Session=Depends(get_db),user:User=Depends(get_current_user)):
     total=db.scalar(select(func.count()).select_from(stmt.subquery()))
     items=db.scalars(stmt.options(selectinload(Shipment.company),selectinload(Shipment.packages)).order_by(Shipment.created_at.desc()).limit(limit).offset(offset)).all()
-    return strip_pnl({'items':[serialize(s,{'company':serialize(s.company) if s.company else None,'package_count':len(s.packages),'revenue':shipment_revenue(s)}) for s in items],'total':total,'limit':limit,'offset':offset},user)
+    statuses=cs_tracker.load_statuses(db,items);cs_of=lambda s:{k:v for k,v in cs_tracker.describe(s,statuses).items() if k!='boxes'}
+    return strip_pnl({'items':[serialize(s,{'company':serialize(s.company) if s.company else None,'package_count':len(s.packages),'cs':cs_of(s),'revenue':shipment_revenue(s)}) for s in items],'total':total,'limit':limit,'offset':offset},user)
 
 SHIPMENT_EXPORT_HEADERS=['AWB #','Customer','ICRIS','Shipper','Origin','Destination','Pieces','Weight (kg)','Revenue','Pay Term','Bill Type','Match Status','AE','Shipment Date','Created']
 @app.get('/api/v1/shipments/export.xlsx')
@@ -1283,7 +1286,20 @@ def shipment(shipment_id:uuid.UUID,db:Session=Depends(get_db),ae_scope:str|None=
     scoped_shipment(db,shipment_id,ae_scope)
     s=db.scalar(select(Shipment).options(selectinload(Shipment.company),selectinload(Shipment.packages)).where(Shipment.id==shipment_id))
     mawb=db.get(MasterAirWaybill,s.mawb_id) if s.mawb_id else None
-    return strip_pnl(serialize(s,{'company':serialize(s.company) if s.company else None,'mawb':serialize(mawb) if mawb else None,'packages':[serialize(p) for p in s.packages],'revenue':shipment_revenue(s)}),user)
+    return strip_pnl(serialize(s,{'company':serialize(s.company) if s.company else None,'mawb':serialize(mawb) if mawb else None,'packages':[serialize(p) for p in s.packages],'cs':cs_tracker.describe(s,cs_tracker.load_statuses(db,[s])),'revenue':shipment_revenue(s)}),user)
+@app.get('/api/v1/cs/summary')
+def cs_summary(db:Session=Depends(get_db),ae_scope:str|None=Depends(get_ae_scope)):
+    """Service figures right now, in boxes and AWBs. Counts only boxes linked to an AWB the
+    user can see, so each figure matches the list it opens; the rest are in `unlinked`."""
+    row=db.execute(text("""SELECT count(*) FILTER (WHERE x.is_open) open_boxes,count(DISTINCT s.id) FILTER (WHERE x.is_open) open_awbs,
+        count(*) FILTER (WHERE x.problem) problem_boxes,count(DISTINCT s.id) FILTER (WHERE x.problem) problem_awbs,
+        count(*) FILTER (WHERE x.late) late_boxes,count(DISTINCT s.id) FILTER (WHERE x.late) late_awbs,
+        count(*) FILTER (WHERE x.claim) claim_boxes,count(DISTINCT s.id) FILTER (WHERE x.claim) claim_awbs
+        FROM cs_box_status x LEFT JOIN packages p ON p.package_id=x.tracking LEFT JOIN shipments m ON m.shipment_number=x.tracking
+        JOIN shipments s ON s.id=coalesce(p.shipment_id,m.id) WHERE cast(:ae AS text) IS NULL OR s.ae_code=:ae"""),{'ae':ae_scope}).mappings().one()
+    unlinked=None if ae_scope else db.scalar(text("""SELECT count(*) FROM cs_box_status x WHERE x.is_open AND NOT EXISTS (SELECT 1 FROM packages p WHERE p.package_id=x.tracking)
+        AND NOT EXISTS (SELECT 1 FROM shipments m WHERE m.shipment_number=x.tracking)"""))
+    return {**row,'unlinked':unlinked,'updated_at':db.scalar(select(CrmSyncState.last_successful_sync_at).where(CrmSyncState.entity_type==cs_tracker.STATE))}
 @app.patch('/api/v1/shipments/{shipment_id}',dependencies=[Depends(require_role('super_admin'))])
 def patch_shipment(shipment_id:uuid.UUID,body:dict,db:Session=Depends(get_db)):
     s=one(db,Shipment,shipment_id);allowed={c.name for c in Shipment.__table__.columns}-{'id','shipment_number','created_at','updated_at'}

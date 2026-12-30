@@ -12,6 +12,10 @@ import { DateRangeControl, resolveTimeframeDates } from '@/components/AnalyticsF
 import { ExportButton } from '@/components/ExportButton';
 import { activatable } from '@/lib/activatable';
 import { awaitingBill } from '@/lib/utils';
+import { CsBadge, CsBoxList } from '@/components/CsStatus';
+import type { CsStatus } from '../api';
+
+const CS_FILTERS: Record<string, string> = { open: 'On the way', problem: 'With a problem', late: 'Late', claim: 'Open claim' };
 
 function useDebounce<T>(value: T, delay: number): T {
   const [debouncedValue, setDebouncedValue] = useState<T>(value);
@@ -55,6 +59,7 @@ export default function AirWaybills() {
   const filters = {
     destination: urlParams.get('destination') || '',
     weightRange: urlParams.get('weightRange') || '',
+    cs: CS_FILTERS[urlParams.get('cs') || ''] ? urlParams.get('cs')! : '',
     dateRange: urlParams.get('dateRange') || 'all_time',
     dateFrom: urlParams.get('dateFrom') || '',
     dateTo: urlParams.get('dateTo') || ''
@@ -91,6 +96,7 @@ export default function AirWaybills() {
   const queryParams = {
     q: debouncedSearch || undefined,
     import_country: filters.destination || undefined,
+    cs: filters.cs || undefined,
     date_from: resolvedDateRange.from,
     date_to: resolvedDateRange.to,
     ...(WEIGHT_RANGES[filters.weightRange] || {}),
@@ -191,9 +197,18 @@ export default function AirWaybills() {
                 <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-zinc-500 text-[11px]">▼</div>
               </div>
 
-              {(filters.destination || filters.weightRange || filters.dateRange !== 'all_time' || searchQuery) && (
+              <select
+                aria-label="Filter by CS status" value={filters.cs}
+                onChange={e => setFilters(f => ({ ...f, cs: e.target.value }))}
+                className="h-9 px-3 py-0 bg-zinc-800 border border-zinc-700 rounded-lg text-xs font-semibold text-zinc-300 outline-none hover:bg-zinc-700 cursor-pointer"
+              >
+                <option value="">Any CS status</option>
+                {Object.entries(CS_FILTERS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
+
+              {(filters.cs || filters.destination || filters.weightRange || filters.dateRange !== 'all_time' || searchQuery) && (
                 <button
-                  onClick={() => { setSearchQuery(''); setFilters(() => ({ destination: '', weightRange: '', dateRange: 'all_time', dateFrom: '', dateTo: '' })); }}
+                  onClick={() => { setSearchQuery(''); setFilters(() => ({ cs: '', destination: '', weightRange: '', dateRange: 'all_time', dateFrom: '', dateTo: '' })); }}
                   className="text-xs font-semibold text-rose-500 hover:text-rose-400 px-2 transition-colors"
                 >
                   Clear Filters
@@ -212,6 +227,7 @@ export default function AirWaybills() {
                   <th className="px-2.5 py-2.5 text-left">AWB #</th>
                   <th className="px-2.5 py-2.5 text-left">Customer / Shipper</th>
                   <th className="px-2.5 py-2.5 text-left">Route</th>
+                  <th className="px-2.5 py-2.5 text-left">Status</th>
                   <th className="px-2.5 py-2.5 text-right">Pcs</th>
                   <th className="px-2.5 py-2.5 text-right">Weight</th>
                   <th className="px-2.5 py-2.5 text-right">Revenue</th>
@@ -236,7 +252,7 @@ export default function AirWaybills() {
                   ))
                 ) : filteredShipments.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="px-5 py-20 text-center">
+                    <td colSpan={9} className="px-5 py-20 text-center">
                       <div className="flex flex-col items-center justify-center text-zinc-500">
                         <Package size={36} className="mb-3 text-zinc-600" />
                         <p className="text-sm font-bold text-zinc-400 mb-1">No Air Waybills found</p>
@@ -257,7 +273,7 @@ export default function AirWaybills() {
                           isDrawerActive ? 'bg-zinc-800' : ''
                         }`}
                       >
-                        <td className="px-2.5 py-2.5 font-bold text-zinc-50 truncate max-w-[130px]">
+                        <td className="px-2.5 py-2.5 font-bold text-zinc-50 whitespace-nowrap">
                           <div className="flex items-center gap-1">
                             <Hash size={12} className="text-zinc-500 shrink-0" />
                             <span className="truncate">{s.shipment_number}</span>
@@ -280,6 +296,8 @@ export default function AirWaybills() {
                         <td className="px-2.5 py-2.5 font-semibold text-zinc-300 whitespace-nowrap">
                           {s.export_country || 'NP'} → {s.import_country || 'US'}
                         </td>
+
+                        <td className="px-2.5 py-2.5"><CsBadge label={s.cs?.label ?? null} tone={s.cs?.tone ?? 'grey'} /></td>
 
                         <td className="px-2.5 py-2.5 text-right font-medium text-zinc-50 whitespace-nowrap">
                           {s.pieces || 1}
@@ -463,6 +481,8 @@ export function ShipmentDetailDrawer({
                   ))}
                 </div>
               </div>
+
+              {shipment.cs?.boxes && <CsBoxList cs={shipment.cs as Required<CsStatus>} />}
 
               {/* CUSTOMER LINKAGE */}
               <div className="bg-zinc-800/50 border border-zinc-700 rounded-[14px] p-4 space-y-3">

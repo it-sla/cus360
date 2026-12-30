@@ -16,7 +16,11 @@ import {
   Globe,
   Trophy,
   Repeat,
-  Weight
+  Weight,
+  Truck,
+  AlertTriangle,
+  Clock,
+  ShieldAlert
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { KpiCard } from '@/components/KpiCard';
@@ -47,6 +51,7 @@ export default function ExecutiveOverview() {
     refetchInterval: 300000,
   });
 
+  const { data: cs } = useQuery({ queryKey: ['cs-summary'], queryFn: api.getCsSummary, staleTime: 60_000 });
   const { data: allCustomers, isFetching: allCustomersFetching } = useQuery({
     queryKey: ['top-customers-all', timeframe, startDate, endDate],
     queryFn: () => api.getTopCustomers({ timeframe, date_from: timeframe === 'custom' ? startDate : undefined, date_to: timeframe === 'custom' ? endDate : undefined, limit: 500 }),
@@ -306,6 +311,33 @@ export default function ExecutiveOverview() {
           onClick={() => setSelectedKpi({ title: 'Avg Rev per Customer', value: formatMoney(arpu), data: { 'Repeat Purchase Rate': d.customer_behavior?.repeat_purchase_rate ? `${d.customer_behavior.repeat_purchase_rate.toFixed(1)}%` : '0%', 'Value': arpu } })}
         />
       </div>
+
+      {/* Service figures copied from the CS tracker: always "now", not the selected period */}
+      {cs && (
+        <div>
+          <div className="flex flex-wrap items-baseline gap-x-3 mb-3">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 tracking-tight">Service Right Now</h2>
+            <span className="text-xs text-zinc-400">
+              {cs.updated_at
+                ? `Boxes, from the CS tracker · updated ${new Date(cs.updated_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}${cs.unlinked ? ` · ${cs.unlinked.toLocaleString()} more not linked to an AWB` : ''}`
+                : 'Not connected to the CS tracker yet'}
+            </span>
+          </div>
+          {cs.updated_at && (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+              {([
+                ['On the Way', cs.open_boxes, cs.open_awbs, 'open', Truck],
+                ['With a Problem', cs.problem_boxes, cs.problem_awbs, 'problem', AlertTriangle],
+                ['Late', cs.late_boxes, cs.late_awbs, 'late', Clock],
+                ['Open Claims', cs.claim_boxes, cs.claim_awbs, 'claim', ShieldAlert],
+              ] as const).map(([title, boxes, awbs, key, icon]) => (
+                <KpiCard key={key} title={title} value={boxes.toLocaleString()} icon={icon}
+                  subValue={`on ${awbs.toLocaleString()} ${awbs === 1 ? 'AWB' : 'AWBs'}`} onClick={() => navigate(`/app/awb?cs=${key}`)} />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 3 & 7. BUSINESS SNAPSHOT CONTAINER WITH ICONS */}
       <div>
