@@ -108,7 +108,7 @@ class UserCreate(BaseModel):
 class UserBulkCreate(BaseModel):
     users:list[UserCreate]=Field(min_length=1,max_length=200)
 class UserPatch(BaseModel):
-    display_name:str|None=None; role:Literal['super_admin','admin','sales_lead','ae','user']|None=None; ae_code:str|None=None; is_active:bool|None=None; email_alerts_enabled:bool|None=None
+    email:str|None=None; display_name:str|None=None; role:Literal['super_admin','admin','sales_lead','ae','user']|None=None; ae_code:str|None=None; is_active:bool|None=None; email_alerts_enabled:bool|None=None
 class SetPasswordIn(BaseModel):
     token:str; password:str=Field(min_length=8)
 class ChangePasswordIn(BaseModel):
@@ -357,14 +357,20 @@ def validate_ae_code(db,role,ae_code):
         raise HTTPException(422,f'Unknown AE code: {code}. It must match an existing Account Executive.')
     return code
 
+def validate_user_email(db:Session,email:str|None,user_id:uuid.UUID|None=None)->str:
+    """Normalised login email, or 422/409. `user_id` is the user being edited, if any."""
+    email=(email or '').strip().lower()
+    if not re.fullmatch(r'[^@\s]+@[^@\s]+',email):raise HTTPException(422,'A valid email is required')
+    owner=db.scalar(select(User.id).where(User.email==email))
+    if owner and owner!=user_id:raise HTTPException(409,'A user with this email already exists')
+    return email
+
 def _create_user_no_password(db:Session,body:UserCreate)->User:
     """Shared by the single and bulk create endpoints. Raises HTTPException on any
     per-row validation failure (dup email, bad AE code) so the bulk endpoint can catch
     it per-row instead of aborting the whole batch on the first bad one."""
-    email=body.email.strip().lower()
-    if not email or '@' not in email:raise HTTPException(422,'A valid email is required')
+    email=validate_user_email(db,body.email)
     if not body.display_name.strip():raise HTTPException(422,'Display name is required')
-    if db.scalar(select(User).where(User.email==email)):raise HTTPException(409,'A user with this email already exists')
     ae_code=validate_ae_code(db,body.role,body.ae_code)
     u=User(email=email,display_name=body.display_name.strip(),role=body.role,ae_code=ae_code,password_hash=None,must_change_password=True,is_active=True)
     db.add(u);db.flush()
@@ -438,9 +444,16 @@ def admin_update_user(user_id:uuid.UUID,body:UserPatch,db:Session=Depends(get_db
         changes['ae_code']=validate_ae_code(db,effective_role,changes.get('ae_code',u.ae_code))
     elif 'role' in changes:
         changes.setdefault('ae_code',None)  # moving away from 'ae' clears a stale ae_code rather than leaving it dangling unused
+    email_note=''
+    if 'email' in changes:
+        changes['email']=validate_user_email(db,changes['email'],u.id)
+        if changes['email']==u.email:del changes['email']
+        else:
+            email_note=f'; email changed from {u.email}'
+            u.setup_token_hash=None;u.setup_token_expires_at=None  # a link sent to the old mailbox must stop working
     for k,v in changes.items():setattr(u,k,v.strip() if isinstance(v,str) else v)
     if changes.get('is_active') is False:revoke_sessions(u)  # deactivation kills any session they're still holding
-    log_activity(db,'user',u.id,'updated',f'{admin.email} updated user {u.email} ({", ".join(changes) or "no fields"})')
+    log_activity(db,'user',u.id,'updated',f'{admin.email} updated user {u.email} ({", ".join(changes) or "no fields"}){email_note}')
     commit(db);return serialize_admin_user(u)
 
 @app.post('/api/v1/admin/users/{user_id}/password')

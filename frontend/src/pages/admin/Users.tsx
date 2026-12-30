@@ -380,7 +380,7 @@ export default function Users() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, ...body }: { id: string; display_name?: string; role?: AuthRole; ae_code?: string | null; is_active?: boolean; email_alerts_enabled?: boolean }) => adminApi.updateUser(id, body),
+    mutationFn: ({ id, ...body }: { id: string; email?: string; display_name?: string; role?: AuthRole; ae_code?: string | null; is_active?: boolean; email_alerts_enabled?: boolean }) => adminApi.updateUser(id, body),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['admin-users'] }); setShowRowMenuId(null); },
     onError: (err: any) => alert(err?.response?.data?.detail || 'Failed to update user'),
   });
@@ -443,20 +443,21 @@ export default function Users() {
       setModalError('AE role requires an AE code — this is what scopes the account to its own data.');
       return;
     }
+    if (!modalForm.email.trim() || !modalForm.display_name.trim()) {
+      setModalError('Email and name are required');
+      return;
+    }
     if (modalMode === 'add') {
-      if (!modalForm.email || !modalForm.display_name) {
-        setModalError('Email and name are required');
-        return;
-      }
       createMutation.mutate({ email: modalForm.email, display_name: modalForm.display_name, role: modalForm.role, ae_code: modalForm.role === 'ae' ? modalForm.ae_code.trim() : null });
     } else {
       updateMutation.mutate({
         id: modalForm.id,
+        email: modalForm.email.trim(),
         display_name: modalForm.display_name,
         role: modalForm.role,
         ae_code: modalForm.role === 'ae' ? modalForm.ae_code.trim() : null,
         email_alerts_enabled: modalForm.email_alerts_enabled,
-      });
+      }, { onSuccess: () => setIsModalOpen(false) });
     }
   };
 
@@ -718,12 +719,11 @@ export default function Users() {
             ) : (
               <>
                 <div className="space-y-4">
-                  {modalMode === 'add' && (
-                    <div>
-                      <label className="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1.5">Email *</label>
-                      <input type="email" value={modalForm.email} onChange={e => setModalForm(f => ({ ...f, email: e.target.value }))} className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-800 outline-none focus:border-primary" placeholder="name@company.com" />
-                    </div>
-                  )}
+                  <div>
+                    <label htmlFor="user-email" className="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1.5">Email *</label>
+                    <input id="user-email" type="email" value={modalForm.email} onChange={e => setModalForm(f => ({ ...f, email: e.target.value }))} className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-800 outline-none focus:border-primary" placeholder="name@company.com" />
+                    {modalMode === 'edit' && <p className="text-[11px] text-slate-500 mt-1">They sign in with this email, and alerts and reports go to it. Their password stays the same.</p>}
+                  </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1.5">Display Name *</label>
                     <input type="text" value={modalForm.display_name} onChange={e => setModalForm(f => ({ ...f, display_name: e.target.value }))} className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-800 outline-none focus:border-primary" placeholder="e.g. Jane Doe" />

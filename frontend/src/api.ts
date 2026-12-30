@@ -1556,6 +1556,7 @@ export interface EmailSendStatus {
 }
 
 export interface AdminUserPatch {
+  email?: string;
   display_name?: string;
   role?: AuthRole;
   ae_code?: string | null;

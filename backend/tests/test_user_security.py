@@ -137,3 +137,30 @@ def test_legacy_two_part_token_still_works():
     c = TestClient(app)
     c.cookies.set(AUTH_COOKIE_NAME, legacy_token)
     assert c.get('/api/v1/auth/me').status_code == 200
+
+
+def test_admin_changes_user_email(super_admin_client):
+    email, user_id = _make_user('user')
+    link = super_admin_client.post(f'/api/v1/admin/users/{user_id}/setup-link').json()['setup_link']
+    new_email = f'new-{uuid.uuid4().hex[:10]}@customer360.test'
+
+    r = super_admin_client.patch(f'/api/v1/admin/users/{user_id}', json={'email': f'  {new_email.upper()} '})
+    assert r.status_code == 200 and r.json()['email'] == new_email
+
+    # The new email signs in with the same password; the old one no longer does.
+    assert _login(new_email, PASSWORD).get('/api/v1/auth/me').json()['email'] == new_email
+    assert TestClient(app).post('/api/v1/auth/login', json={'email': email, 'password': PASSWORD}).status_code == 401
+    # A password link already sent to the old mailbox is dead.
+    token = link.split('token=')[1]
+    assert TestClient(app).post('/api/v1/auth/set-password', json={'token': token, 'password': 'hijacked-123'}).status_code >= 400
+
+
+def test_admin_email_change_rejects_duplicate_and_invalid(super_admin_client):
+    email, user_id = _make_user('user')
+    taken, _ = _make_user('user')
+    url = f'/api/v1/admin/users/{user_id}'
+    assert super_admin_client.patch(url, json={'email': taken.upper()}).status_code == 409
+    for bad in ('', 'not-an-email', 'a b@c.com', None):
+        assert super_admin_client.patch(url, json={'email': bad}).status_code == 422
+    # Saving the form without touching the email still works.
+    assert super_admin_client.patch(url, json={'email': email, 'display_name': 'Renamed'}).json()['email'] == email
