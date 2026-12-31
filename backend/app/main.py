@@ -1138,6 +1138,9 @@ async def ae_targets_import(file:UploadFile=File(...),worksheet:str|None=Form(No
 
 @app.get('/api/v1/companies/{company_id}/shipments')
 def company_shipments(company_id:uuid.UUID,db:Session=Depends(get_db),ae_scope:str|None=Depends(get_ae_scope)): scoped_company(db,company_id,ae_scope);return [serialize(x,{'package_count':len(x.packages)}) for x in db.scalars(select(Shipment).options(selectinload(Shipment.packages)).where(Shipment.company_id==company_id)).all()]
+@app.get('/api/v1/companies/{company_id}/cs-cases')
+def company_cs_cases(company_id:uuid.UUID,db:Session=Depends(get_db),ae_scope:str|None=Depends(get_ae_scope)):
+    return cs_tracker.company_cases(db,scoped_company(db,company_id,ae_scope))
 @app.get('/api/v1/companies/{company_id}/aliases')
 def aliases(company_id:uuid.UUID,db:Session=Depends(get_db),ae_scope:str|None=Depends(get_ae_scope)):
     scoped_company(db,company_id,ae_scope)

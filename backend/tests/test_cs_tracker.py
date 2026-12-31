@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 
 from app import cs_tracker as cs, manifest_mailbox as mb
 from app.db import SessionLocal
-from app.models import CsBoxStatus, Package, Shipment
+from app.models import Company, CsBoxStatus, Package, Shipment
 
 A, B, C = (f'1ZTEST0300000000{i:02d}' for i in range(1, 4))
 
@@ -130,4 +130,42 @@ def test_save_boxes_then_search_list_and_summary(client):
         with SessionLocal() as db:
             db.query(CsBoxStatus).delete()
             db.delete(db.scalar(select(Shipment).where(Shipment.shipment_number == A)))
+            db.commit()
+
+
+def test_company_cases_match_by_number_then_icris(client):
+    """The unlinked box names another shipper's ICRIS, so it must not appear here."""
+    other = '1ZOTHER10300000001'
+    with SessionLocal() as db:
+        company = Company(icris_number='TEST03', company_name='CS Test Co', normalized_name='cs test co', source='manual',
+                          name_source='manual', assigned_ae_code='CSAE1')
+        db.add(company)
+        db.flush()
+        cid = company.id
+        s = Shipment(shipment_number=A, source='crm', pieces=2, company_id=cid, shipment_date=date.today())
+        s.packages = [Package(package_id=A, piece_number=1), Package(package_id=B, piece_number=2)]
+        db.add_all([s, Shipment(shipment_number='CSTESTNOCASE', source='crm', pieces=1, company_id=cid, shipment_date=date.today())])
+        db.query(CsBoxStatus).delete()
+        cs.sync_cs_status(db, tracker([case(A, state='delivered'), case(B, issueType='Customs hold'), case(C), case(other)], late=[B]).transport)
+        db.commit()
+    try:
+        out = client.get(f'/api/v1/companies/{cid}/cs-cases').json()
+        assert [(c['tracking'], c['is_open'], bool(c['shipment_id'])) for c in out['cases']] == [(A, 1, True), (C, 1, False)]
+        assert out['cases'][0]['cs']['label'] == 'Customs hold · 1 of 2'
+        assert out['totals'] == {'is_open': {'awbs': 2, 'boxes': 2}, 'late': {'awbs': 1, 'boxes': 1}, 'claim': {'awbs': 0, 'boxes': 0}}
+        assert out['rate'] == {'days': 90, 'problems': 1, 'shipments': 2} and out['updated_at']
+        with SessionLocal() as db:
+            from fastapi import HTTPException
+            from app.main import company_cs_cases
+            assert company_cs_cases(cid, db, 'CSAE1')['cases']
+            with pytest.raises(HTTPException) as refused:
+                company_cs_cases(cid, db, 'OTHERAE')
+            assert refused.value.status_code == 404
+    finally:
+        with SessionLocal() as db:
+            db.query(CsBoxStatus).delete()
+            for x in db.scalars(select(Shipment).where(Shipment.company_id == cid)):
+                db.delete(x)
+            db.flush()
+            db.delete(db.get(Company, cid))
             db.commit()

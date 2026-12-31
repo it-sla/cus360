@@ -519,6 +519,25 @@ export interface CsSummary {
   updated_at: string | null;
 }
 
+/** One AWB with CS cases; the four counts are boxes. shipment_id is null when the AWB is not here yet. */
+export interface CsCase {
+  shipment_id: string | null;
+  tracking: string;
+  shipment_date: string | null;
+  country: string | null;
+  cs: Required<CsStatus>;
+  is_open: number;
+  problem: number;
+  late: number;
+  claim: number;
+}
+export interface CompanyCsCases {
+  updated_at: string | null;
+  totals: Record<'is_open' | 'late' | 'claim', { awbs: number; boxes: number }>;
+  rate: { days: number; problems: number; shipments: number };
+  cases: CsCase[];
+}
+
 export interface Shipment {
   id: string;
   shipment_number: string;
@@ -1209,6 +1228,8 @@ export const api = {
     link.remove();
     window.URL.revokeObjectURL(url);
   },
+
+  getCompanyCsCases: async (companyId: string): Promise<CompanyCsCases> => (await apiClient.get(`/companies/${companyId}/cs-cases`)).data,
 
   getCsSummary: async (): Promise<CsSummary> => (await apiClient.get('/cs/summary')).data,
 

@@ -5,14 +5,15 @@ import {
   ArrowLeft, Download, Save, Loader2, CheckCircle2, Truck,
   BarChart3, Activity, Settings, PhoneCall,
   Mail, Phone, MapPin, Calendar, Hash, Building2, UserCog,
-  FileText, Upload, Trash2, File as FileIcon, UploadCloud, Edit2, X, Check, UserRound
+  FileText, Upload, Trash2, File as FileIcon, UploadCloud, Edit2, X, Check, UserRound, Headset, ChevronRight
 } from 'lucide-react';
 import ReactECharts from 'echarts-for-react';
-import { api, type CompanyDetail, type CompanyShipment, type ActivityLog, type CallLog } from '../api';
+import { api, type CompanyDetail, type CompanyShipment, type ActivityLog, type CallLog, type CsCase } from '../api';
 import { ExportButton } from '@/components/ExportButton';
 import { exportXlsx } from '@/lib/exportXlsx';
 import { FilterSelect, DateRangeControl } from '@/components/AnalyticsFilterBar';
 import { useAuth } from '@/auth';
+import { CsBadge, CsBoxList } from '@/components/CsStatus';
 import { awaitingBill } from '@/lib/utils';
 
 const INACTIVITY_COLORS: Record<string, { text: string; dot: string }> = {
@@ -26,6 +27,7 @@ const TABS = [
   { id: 'overview',   label: 'Overview',   icon: Building2  },
   { id: 'analytics',  label: 'Analytics',  icon: BarChart3  },
   { id: 'shipments',  label: 'Shipments',  icon: Truck      },
+  { id: 'cs-cases',   label: 'CS cases',   icon: Headset    },
   { id: 'call-logs',  label: 'Call Logs',  icon: PhoneCall  },
   { id: 'documents',  label: 'Documents',  icon: FileText   },
   { id: 'activity',   label: 'Activity',   icon: Activity   },
@@ -466,6 +468,116 @@ function ShipmentsTab({ companyId }: { companyId: string }) {
   );
 }
 
+// ── CS Cases Tab ─────────────────────────────────────────────────────────
+
+const useCsCases = (companyId: string | undefined) => useQuery({
+  queryKey: ['company-cs-cases', companyId],
+  queryFn: () => api.getCompanyCsCases(companyId!),
+  enabled: !!companyId,
+  staleTime: 60_000,
+});
+
+const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+function CsCaseRow({ row }: { row: CsCase }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <tr className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors" onClick={() => setOpen(o => !o)}>
+        <td className="px-4 py-3 whitespace-nowrap">
+          <button type="button" aria-expanded={open} aria-label={`Boxes in ${row.tracking}`}
+            onClick={e => { e.stopPropagation(); setOpen(o => !o); }}
+            className="flex items-center gap-1.5 font-semibold font-mono text-slate-900 dark:text-slate-100">
+            <ChevronRight size={13} className={`text-slate-400 transition-transform ${open ? 'rotate-90' : ''}`} />{row.tracking}
+          </button>
+          {!row.shipment_id && <span className="block ml-5 text-[11px] text-slate-500 dark:text-slate-400">AWB not in Customer 360</span>}
+        </td>
+        <td className="px-4 py-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">{fmtDate(row.shipment_date)}</td>
+        <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{row.country || '—'}</td>
+        <td className="px-4 py-3"><CsBadge label={row.cs.label ?? 'No status yet'} tone={row.cs.tone} /></td>
+        <td className="px-4 py-3">
+          <div className="flex flex-wrap gap-1">
+            {row.late > 0 && <CsBadge label={row.cs.total > 1 ? `Late · ${row.late} of ${row.cs.total}` : 'Late'} tone="amber" />}
+            {row.claim > 0 && <CsBadge label="Open claim" tone="red" />}
+          </div>
+        </td>
+      </tr>
+      {open && <tr><td colSpan={5} className="px-4 pb-4"><CsBoxList cs={row.cs} /></td></tr>}
+    </>
+  );
+}
+
+function CsCasesTab({ companyId }: { companyId: string }) {
+  const { data, isLoading, isError, refetch } = useCsCases(companyId);
+  const [showClosed, setShowClosed] = useState(false);
+
+  if (isLoading) return <div className="space-y-2">{[1, 2, 3, 4, 5].map((i) => <SkeletonBlock key={i} className="h-10" />)}</div>;
+  if (isError || !data) return (
+    <div className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">
+      CS cases could not be loaded.{' '}
+      <button onClick={() => refetch()} className="font-semibold text-teal-700 dark:text-teal-400 underline">Try again</button>
+    </div>
+  );
+  if (!data.updated_at) return <p className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">Not connected to the CS tracker yet.</p>;
+
+  const { totals, rate } = data;
+  const openCases = data.cases.filter(c => c.is_open);
+  const closedCount = data.cases.length - openCases.length;
+  const rows = showClosed ? data.cases : openCases;
+  // The copy refreshes every 15 minutes, so an hour old means the CS tracker is not answering.
+  const stale = Date.now() - new Date(data.updated_at).getTime() > 3_600_000;
+  const figures = [
+    ['Open cases', fmtNum(totals.is_open.awbs), plural(totals.is_open.boxes, 'box', 'boxes')],
+    [`Had a problem (${rate.days} days)`, rate.shipments ? `${rate.problems} of ${rate.shipments}` : '—',
+      rate.shipments >= 20 ? `${((rate.problems / rate.shipments) * 100).toFixed(1)}% of AWBs shipped` : 'AWBs shipped'],
+    ['Late', fmtNum(totals.late.awbs), plural(totals.late.boxes, 'box', 'boxes')],
+    ['Open claims', fmtNum(totals.claim.awbs), plural(totals.claim.boxes, 'box', 'boxes')],
+  ];
+
+  return (
+    <div className="space-y-4">
+      <p className={`text-xs ${stale ? 'font-semibold text-amber-700 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}`}>
+        {stale ? 'The CS tracker has not answered recently. Showing the last copy, from ' : 'From the CS tracker, updated '}{fmtDateTime(data.updated_at)}
+      </p>
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {figures.map(([label, value, sub]) => (
+          <div key={label} className="bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p>
+            <p className="text-xl font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-1">{value}</p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{sub}</p>
+          </div>
+        ))}
+      </div>
+      <p className="text-[11px] text-slate-500 dark:text-slate-400">The CS team started recording problems on 15 Dec 2026, so earlier shipments may look problem-free.</p>
+
+      <div className="bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-x-auto shadow-sm">
+        <table className="w-full text-left text-xs">
+          <thead className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
+            <tr className="text-[11px] uppercase font-bold tracking-wider text-slate-500 dark:text-slate-400">
+              <th className="px-4 py-3">AWB #</th>
+              <th className="px-4 py-3">Shipped</th>
+              <th className="px-4 py-3">Destination</th>
+              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3">Flags</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50">
+            {rows.length === 0
+              ? <tr><td colSpan={5} className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">{closedCount ? 'No open CS cases' : 'No CS cases for this customer'}</td></tr>
+              : rows.map(c => <CsCaseRow key={c.tracking} row={c} />)}
+          </tbody>
+        </table>
+      </div>
+      {closedCount > 0 && (
+        <button onClick={() => setShowClosed(v => !v)} className="text-xs font-semibold text-teal-700 dark:text-teal-400 hover:underline">
+          {showClosed ? 'Hide closed' : `Show closed (${closedCount})`}
+        </button>
+      )}
+    </div>
+  );
+}
+
 // ── Call Logs Tab ────────────────────────────────────────────────────────
 
 const STAGE_COLORS: Record<string, string> = {
@@ -879,6 +991,7 @@ export default function Customer360() {
     else navigate('/app/customers');
   };
   const [urlParams, setUrlParams] = useSearchParams();
+  const openCsCases = useCsCases(id).data?.totals.is_open.awbs;
   const [activeTab, setActiveTabState] = useState(() => {
     const tab = urlParams.get('tab');
     return tab && TAB_IDS.includes(tab) ? tab : 'overview';
@@ -1000,16 +1113,16 @@ export default function Customer360() {
           </div>
 
           {/* Tabs */}
-          <div className="flex gap-0 -mb-px">
+          <div className="flex gap-0 -mb-px overflow-x-auto">
             {TABS.map((tab) => {
               const isActive = activeTab === tab.id;
               return (
                 <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-                  className={`relative px-4 py-2.5 text-sm font-medium flex items-center gap-1.5 transition-colors ${
+                  className={`relative shrink-0 whitespace-nowrap px-4 py-2.5 text-sm font-medium flex items-center gap-1.5 transition-colors ${
                     isActive ? 'text-teal-700 dark:text-teal-400 font-semibold' : 'text-slate-400 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-300'
                   }`}>
                   <tab.icon size={14} />
-                  {tab.label}
+                  {tab.label}{tab.id === 'cs-cases' && !!openCsCases && ` · ${openCsCases}`}
                   {isActive && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-teal-600" />}
                 </button>
               );
@@ -1024,6 +1137,7 @@ export default function Customer360() {
           {activeTab === 'overview'  && <OverviewTab  company={company}              />}
           {activeTab === 'analytics' && <AnalyticsTab companyId={company.id}         />}
           {activeTab === 'shipments' && <ShipmentsTab companyId={company.id}         />}
+          {activeTab === 'cs-cases'  && <CsCasesTab   companyId={company.id}         />}
           {activeTab === 'call-logs' && <CallLogsTab  companyId={company.id}         />}
           {activeTab === 'documents' && <DocumentsTab companyId={company.id} company={company} />}
           {activeTab === 'activity'  && <ActivityTab  companyId={company.id}         />}
