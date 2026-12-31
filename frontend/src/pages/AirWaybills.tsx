@@ -15,7 +15,7 @@ import { awaitingBill } from '@/lib/utils';
 import { CsBadge, CsBoxList } from '@/components/CsStatus';
 import type { CsStatus } from '../api';
 
-const CS_FILTERS: Record<string, string> = { open: 'On the way', problem: 'With a problem', late: 'Late', claim: 'Open claim' };
+const CS_FILTERS: Record<string, string> = { open: 'Open', problem: 'With a problem', late: 'Late', claim: 'Open claim' };
 
 function useDebounce<T>(value: T, delay: number): T {
   const [debouncedValue, setDebouncedValue] = useState<T>(value);

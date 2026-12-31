@@ -70,11 +70,11 @@ def test_refused_sign_in_stops_at_one_attempt():
 
 
 def headline(pieces, *boxes):
-    """boxes: (status, last scan day) for each numbered box, or None when nothing is known."""
+    """boxes: (status, last scan day, optional issue) for each numbered box, or None when nothing is known."""
     numbers = [f'BOX{i}' for i in range(len(boxes))]
     shipment = N(shipment_number='BOX0', pieces=pieces, packages=[N(package_id=n, piece_number=i, package_weight=None, remarks=None)
                                                                  for i, n in enumerate(numbers)])
-    statuses = {n: N(status=b[0], issue=None, last_scan=date(2026, 12, b[1]), late=False, claim=False) for n, b in zip(numbers, boxes) if b}
+    statuses = {n: N(status=b[0], issue=b[2] if len(b) > 2 else None, last_scan=date(2026, 12, b[1]), late=False, claim=False) for n, b in zip(numbers, boxes) if b}
     out = cs.describe(shipment, statuses)
     return out['label'], out['tone']
 
@@ -90,6 +90,10 @@ D, T, X = ('Delivered', 28), ('In Transit', 28), ('Delivery Exception', 28)
     (6, [D] * 5 + [X], ('Delivery Exception · 1 of 6', 'red')),
     (6, [D] * 4 + [X, ('Investigation', 28)], ('2 of 6 with a problem', 'red')),
     (6, [D] * 5 + [('In Transit', 20)], ('1 of 6 no recent scan', 'amber')),
+    (1, [(*T, 'Customs hold')], ('Customs hold', 'amber')),
+    (2, [T, (*T, 'Return to Sender')], ('Return to Sender · 1 of 2', 'red')),
+    (1, [(None, 28, 'Return to Sender')], ('Return to Sender', 'red')),
+    (2, [(*D, 'Customs hold'), D], ('Delivered · 2 boxes', 'green')),  # settled, so no longer an issue
     (6, [D], ('1 of 6 delivered', 'grey')),  # main box alone never reads as delivered
     (6, [T], ('In Transit · 1 of 6 known', 'grey')),
     (3, [T] * 3, ('In Transit · 3 boxes', 'grey')),

@@ -154,7 +154,7 @@ def describe(shipment, statuses: dict) -> dict:
         # Only worth saying when the other boxes have moved on without it.
         b['quiet'] = bool(b['status'] and b['status'] not in CLOSED.values() and b['last_scan']
                           and (newest - b['last_scan']).days >= QUIET_DAYS)
-    label, tone = _headline([b for b in boxes if b['status']], total)
+    label, tone = _headline([b for b in boxes if b['status'] or b['issue']], total)
     return {'label': label, 'tone': tone, 'total': total, 'numbered': len(boxes), 'boxes': boxes}
 
 
@@ -175,6 +175,11 @@ def _headline(known, total):
     for status in RED + AMBER:
         if status in have:
             return of(status), _tone(status)
+    # UPS may still say "In Transit" while CS has logged an issue: show the issue.
+    if issues := [b['issue'] for b in known if b['issue'] and b['status'] not in CLOSED.values()]:
+        worst = next((i for i in issues if i in RED or 'claim' in i.lower()), None)
+        issue = worst or issues[0]
+        return issue if total == 1 else f'{issue} · {issues.count(issue)} of {total}', 'red' if worst else 'amber'
     if quiet := sum(b['quiet'] for b in known):
         return f'{quiet} of {total} no recent scan', 'amber'
     delivered = sum(b['status'] == 'Delivered' for b in known)

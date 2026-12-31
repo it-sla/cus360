@@ -326,7 +326,7 @@ export default function ExecutiveOverview() {
           {cs.updated_at && (
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
               {([
-                ['On the Way', cs.open_boxes, cs.open_awbs, 'open', Truck],
+                ['Open', cs.open_boxes, cs.open_awbs, 'open', Truck],
                 ['With a Problem', cs.problem_boxes, cs.problem_awbs, 'problem', AlertTriangle],
                 ['Late', cs.late_boxes, cs.late_awbs, 'late', Clock],
                 ['Open Claims', cs.claim_boxes, cs.claim_awbs, 'claim', ShieldAlert],
