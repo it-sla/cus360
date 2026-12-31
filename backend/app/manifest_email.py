@@ -16,8 +16,11 @@ from datetime import datetime
 import openpyxl
 import xlrd
 
-from .imports import FIELD_MAP, MANIFEST_HEADERS
 from .utils import clean, decimal, extract_icris_from_tracking, integer
+
+# Kept here, not in imports.py: the sync worker image has no pandas or rapidfuzz.
+MANIFEST_HEADERS=["Shipment Number","Package Id","Pieces","Shipment Weight","Weight Unit","Bill Type","Shipper_Name","Shipper Address1","Shipper Address2","Shipper Address3","Shipper Postal Code","Shipper City Name","Export Country","Importer Name","Importer Adresse 1","Importer Adresse 2","Importer Adresse 3","Importer Postal Code","Importer City Name","Import Country","Importer Telephone Number","Description","Billing Term Field","Declared Value","Value Currency","TND"]
+FIELD_MAP={"Pieces":"pieces","Shipment Weight":"shipment_weight","Weight Unit":"weight_unit","Bill Type":"bill_type","Shipper_Name":"shipper_name","Shipper Address1":"shipper_address_1","Shipper Address2":"shipper_address_2","Shipper Address3":"shipper_address_3","Shipper Postal Code":"shipper_postal_code","Shipper City Name":"shipper_city","Export Country":"export_country","Importer Name":"importer_name","Importer Adresse 1":"importer_address_1","Importer Adresse 2":"importer_address_2","Importer Adresse 3":"importer_address_3","Importer Postal Code":"importer_postal_code","Importer City Name":"importer_city","Import Country":"import_country","Importer Telephone Number":"importer_telephone","Description":"goods_description","Billing Term Field":"billing_term","Declared Value":"declared_value","Value Currency":"value_currency","TND":"tnd_value"}
 
 SHEET = 'Query2'
 PAY_TERMS = {'P/P': 'PP', 'F/C': 'FC', 'F/D': 'FD'}
