@@ -1290,19 +1290,6 @@ def shipment(shipment_id:uuid.UUID,db:Session=Depends(get_db),ae_scope:str|None=
     s=db.scalar(select(Shipment).options(selectinload(Shipment.company),selectinload(Shipment.packages)).where(Shipment.id==shipment_id))
     mawb=db.get(MasterAirWaybill,s.mawb_id) if s.mawb_id else None
     return strip_pnl(serialize(s,{'company':serialize(s.company) if s.company else None,'mawb':serialize(mawb) if mawb else None,'packages':[serialize(p) for p in s.packages],'cs':cs_tracker.describe(s,cs_tracker.load_statuses(db,[s])),'revenue':shipment_revenue(s)}),user)
-@app.get('/api/v1/cs/summary')
-def cs_summary(db:Session=Depends(get_db),ae_scope:str|None=Depends(get_ae_scope)):
-    """Service figures right now, in boxes and AWBs. Counts only boxes linked to an AWB the
-    user can see, so each figure matches the list it opens; the rest are in `unlinked`."""
-    row=db.execute(text("""SELECT count(*) FILTER (WHERE x.is_open) open_boxes,count(DISTINCT s.id) FILTER (WHERE x.is_open) open_awbs,
-        count(*) FILTER (WHERE x.problem) problem_boxes,count(DISTINCT s.id) FILTER (WHERE x.problem) problem_awbs,
-        count(*) FILTER (WHERE x.late) late_boxes,count(DISTINCT s.id) FILTER (WHERE x.late) late_awbs,
-        count(*) FILTER (WHERE x.claim) claim_boxes,count(DISTINCT s.id) FILTER (WHERE x.claim) claim_awbs
-        FROM cs_box_status x LEFT JOIN packages p ON p.package_id=x.tracking LEFT JOIN shipments m ON m.shipment_number=x.tracking
-        JOIN shipments s ON s.id=coalesce(p.shipment_id,m.id) WHERE cast(:ae AS text) IS NULL OR s.ae_code=:ae"""),{'ae':ae_scope}).mappings().one()
-    unlinked=None if ae_scope else db.scalar(text("""SELECT count(*) FROM cs_box_status x WHERE x.is_open AND NOT EXISTS (SELECT 1 FROM packages p WHERE p.package_id=x.tracking)
-        AND NOT EXISTS (SELECT 1 FROM shipments m WHERE m.shipment_number=x.tracking)"""))
-    return {**row,'unlinked':unlinked,'updated_at':db.scalar(select(CrmSyncState.last_successful_sync_at).where(CrmSyncState.entity_type==cs_tracker.STATE))}
 @app.patch('/api/v1/shipments/{shipment_id}',dependencies=[Depends(require_role('super_admin'))])
 def patch_shipment(shipment_id:uuid.UUID,body:dict,db:Session=Depends(get_db)):
     s=one(db,Shipment,shipment_id);allowed={c.name for c in Shipment.__table__.columns}-{'id','shipment_number','created_at','updated_at'}

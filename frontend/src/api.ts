@@ -510,15 +510,6 @@ export interface CsStatus {
   numbered: number;
   boxes?: CsBox[];
 }
-export interface CsSummary {
-  open_boxes: number; open_awbs: number;
-  problem_boxes: number; problem_awbs: number;
-  late_boxes: number; late_awbs: number;
-  claim_boxes: number; claim_awbs: number;
-  unlinked: number | null;
-  updated_at: string | null;
-}
-
 /** One AWB with CS cases; the four counts are boxes. shipment_id is null when the AWB is not here yet. */
 export interface CsCase {
   shipment_id: string | null;
@@ -1230,8 +1221,6 @@ export const api = {
   },
 
   getCompanyCsCases: async (companyId: string): Promise<CompanyCsCases> => (await apiClient.get(`/companies/${companyId}/cs-cases`)).data,
-
-  getCsSummary: async (): Promise<CsSummary> => (await apiClient.get('/cs/summary')).data,
 
   getShipment: async (shipmentId: string): Promise<Shipment & { mawb: MawbSummary | null; packages: any[] }> => {
     const response = await apiClient.get(`/shipments/${shipmentId}`);

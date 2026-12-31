@@ -107,7 +107,7 @@ def parsed(*numbers, weight=62, problems=()):
         {'package_id': n, 'weight_kg': None if i == 0 else 23} for i, n in enumerate(numbers)]}]}
 
 
-def test_save_boxes_then_search_list_and_summary(client):
+def test_save_boxes_then_search_and_list(client):
     with SessionLocal() as db:
         assert mb.save_boxes(db, parsed(A, B)) == {'added': 0, 'waiting': 1, 'held': False}
         db.add(Shipment(shipment_number=A, source='crm', pieces=2))
@@ -123,9 +123,6 @@ def test_save_boxes_then_search_list_and_summary(client):
         assert item['shipment_number'] == A and item['cs']['label'] == 'Delivery Exception · 1 of 2'
         assert A in [i['shipment_number'] for i in client.get('/api/v1/shipments', params={'cs': 'problem'}).json()['items']]
         assert [b['tracking'] for b in client.get(f"/api/v1/shipments/{item['id']}").json()['cs']['boxes']] == [A, B]
-        summary = client.get('/api/v1/cs/summary').json()
-        assert (summary['open_boxes'], summary['problem_boxes'], summary['problem_awbs'], summary['unlinked']) == (1, 1, 1, 1)
-        assert summary['updated_at']
     finally:
         with SessionLocal() as db:
             db.query(CsBoxStatus).delete()
