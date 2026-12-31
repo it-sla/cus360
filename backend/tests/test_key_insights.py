@@ -1,5 +1,5 @@
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from app.db import SessionLocal
@@ -16,7 +16,7 @@ def _mtd_vs_same_window_last_month_bounds():
         prev_month_start = date(today.year - 1, 12, 1)
     else:
         prev_month_start = date(today.year, today.month - 1, 1)
-    prev_month_end = prev_month_start + (today - month_start)
+    prev_month_end = min(prev_month_start + (today - month_start), month_start - timedelta(days=1))
     return month_start, today, prev_month_start, prev_month_end
 
 

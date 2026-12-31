@@ -4656,6 +4656,7 @@ def compute_alerts(db: Session, ae_scope: str | None):
                        SUM(CASE WHEN shipment_date >= date_trunc('month', CURRENT_DATE) THEN {REVENUE_AMOUNT_SQL} ELSE 0 END) as cur_rev,
                        SUM(CASE WHEN shipment_date >= date_trunc('month', CURRENT_DATE - INTERVAL '1 month')
                                  AND shipment_date <= date_trunc('month', CURRENT_DATE - INTERVAL '1 month') + (CURRENT_DATE - date_trunc('month', CURRENT_DATE))
+                                 AND shipment_date < date_trunc('month', CURRENT_DATE) -- a shorter last month must not run into this one
                                 THEN {REVENUE_AMOUNT_SQL} ELSE 0 END) as prev_rev
                 FROM shipments s
                 GROUP BY company_id
